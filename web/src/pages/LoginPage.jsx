@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { readError } from '../lib/api';
 import Logo from '../components/Logo';
+import { Alert, Button, Field } from '../components/ui';
+import IdentifierInput from '../components/IdentifierInput';
 
 export default function LoginPage() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [form, setForm] = useState({ email: '', password: '' });
+  const [form, setForm] = useState({ identifier: '', password: '' });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -21,7 +23,7 @@ export default function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      await login(form.email, form.password);
+      await login(form.identifier, form.password);
       navigate(location.state?.from?.pathname || '/', { replace: true });
     } catch (err) {
       setError(readError(err));
@@ -53,12 +55,12 @@ export default function LoginPage() {
           <p className="mt-1 text-sm text-slate-500">Staff sign in to manage your shop's repairs.</p>
 
           <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
-            {error && (
-              <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                {error.message}
-              </div>
-            )}
-            <Field label="Email" name="email" type="email" autoComplete="email" value={form.email} onChange={onChange} error={error?.fields?.email} />
+            <Alert>{error?.message}</Alert>
+            <IdentifierInput
+              value={form.identifier}
+              onChange={(identifier) => setForm((f) => ({ ...f, identifier }))}
+              error={error?.fields?.identifier}
+            />
             <Field
               label="Password"
               name="password"
@@ -68,36 +70,24 @@ export default function LoginPage() {
               onChange={onChange}
               error={error?.fields?.password}
             />
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
-            >
-              {busy ? 'Signing in…' : 'Sign in'}
-            </button>
+            <div className="flex justify-end">
+              <Link to="/forgot-password" className="text-sm font-medium text-brand-700 hover:underline">
+                Forgot password?
+              </Link>
+            </div>
+            <Button type="submit" busy={busy} className="w-full py-2.5">
+              Sign in
+            </Button>
           </form>
 
           <p className="mt-6 text-center text-sm text-slate-500">
-            New repair shop? <span className="font-medium text-slate-400">Shop registration opens in the next milestone.</span>
+            New repair shop?{' '}
+            <Link to="/register" className="font-medium text-brand-700 hover:underline">
+              Register your shop
+            </Link>
           </p>
         </div>
       </section>
     </div>
-  );
-}
-
-function Field({ label, name, error, ...props }) {
-  return (
-    <label className="block">
-      <span className="text-sm font-medium text-slate-700">{label}</span>
-      <input
-        name={name}
-        {...props}
-        className={`mt-1.5 block w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500/40 ${
-          error ? 'border-red-400' : 'border-slate-300 focus:border-brand-500'
-        }`}
-      />
-      {error && <span className="mt-1 block text-xs text-red-600">{error}</span>}
-    </label>
   );
 }

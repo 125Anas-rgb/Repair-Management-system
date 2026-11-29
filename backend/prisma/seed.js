@@ -30,10 +30,10 @@ async function main() {
     prisma.user.create({ data: { fullName, email, phone, passwordHash, ...extra } });
 
   const owner = await user('Platform Owner', 'owner@repairtrack.app', '43204789230947', { platformRole: 'PLATFORM_OWNER' });
-  const admin = await user('Ali Raza', 'admin@citymobile.pk', '03001234567');
-  const desk = await user('Sara Khan', 'desk@citymobile.pk', '03007654321');
-  const tech = await user('Usman Tariq', 'tech@citymobile.pk', '03111234567');
-  const admin2 = await user('Bilal Ahmed', 'admin@fixitlab.pk', '03211234567');
+  const admin = await user('Ali Raza', 'admin@citymobile.pk', '+923001234567');
+  const desk = await user('Sara Khan', 'desk@citymobile.pk', '+923007654321');
+  const tech = await user('Usman Tariq', 'tech@citymobile.pk', '+923111234567');
+  const admin2 = await user('Bilal Ahmed', 'admin@fixitlab.pk', '+923211234567');
 
   await prisma.shop.create({
     data: {
@@ -41,7 +41,7 @@ async function main() {
       name: 'City Mobile Repair',
       normalizedName: 'city mobile repair',
       businessRegNo: 'NTN-1234567',
-      phone: '0421234567',
+      phone: '+92421234567',
       email: 'contact@citymobile.pk',
       address: 'Shop 12, Hall Road',
       city: 'Lahore',
@@ -49,9 +49,9 @@ async function main() {
       primaryAdminId: admin.id,
       members: {
         create: [
-          { userId: admin.id, role: 'SHOP_ADMIN' },
-          { userId: desk.id, role: 'FRONT_DESK', createdBy: admin.id },
-          { userId: tech.id, role: 'TECHNICIAN', createdBy: admin.id },
+          { userId: admin.id }, // admin: shops.primary_admin_id
+          { userId: desk.id, isFrontDesk: true, createdBy: admin.id },
+          { userId: tech.id, isTechnician: true, createdBy: admin.id },
         ],
       },
     },
@@ -63,13 +63,14 @@ async function main() {
       name: 'FixIt Lab',
       normalizedName: 'fixit lab',
       businessRegNo: 'NTN-7654321',
-      phone: '0517654321',
+      phone: '+92517654321',
       email: 'hello@fixitlab.pk',
       address: 'Blue Area, Plaza 4',
       city: 'Islamabad',
       normalizedCity: 'islamabad',
       primaryAdminId: admin2.id,
-      members: { create: [{ userId: admin2.id, role: 'SHOP_ADMIN' }] },
+      // Small shop: the owner also repairs devices.
+      members: { create: [{ userId: admin2.id, isTechnician: true }] },
     },
   });
 

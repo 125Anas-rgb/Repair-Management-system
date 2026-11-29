@@ -14,10 +14,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthContext';
 import { readError } from '../lib/api';
 import { colors } from '../theme/colors';
+import PhoneInput from '../components/PhoneInput';
 
 export default function LoginScreen() {
   const { login } = useAuth();
-  const [email, setEmail] = useState('');
+  const [mode, setMode] = useState('phone'); // sign in with 'phone' or 'email'
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -26,7 +28,7 @@ export default function LoginScreen() {
     setBusy(true);
     setError(null);
     try {
-      await login(email.trim(), password);
+      await login(identifier.trim(), password);
     } catch (err) {
       setError(readError(err));
     } finally {
@@ -54,18 +56,45 @@ export default function LoginScreen() {
             </View>
           )}
 
-          <Text style={styles.label}>Email</Text>
-          <TextInput
-            style={[styles.input, error?.fields?.email && styles.inputError]}
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            placeholder="you@shop.com"
-            placeholderTextColor={colors.muted}
-          />
-          {error?.fields?.email && <Text style={styles.fieldError}>{error.fields.email}</Text>}
+          <View style={styles.switch}>
+            {[
+              ['phone', 'Phone number'],
+              ['email', 'Email'],
+            ].map(([key, text]) => (
+              <Pressable
+                key={key}
+                onPress={() => {
+                  setMode(key);
+                  setIdentifier('');
+                }}
+                style={[styles.switchItem, mode === key && styles.switchActive]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: mode === key }}
+              >
+                <Text style={[styles.switchText, mode === key && styles.switchTextActive]}>{text}</Text>
+              </Pressable>
+            ))}
+          </View>
+
+          {mode === 'phone' ? (
+            <PhoneInput key="phone" label="Phone number" value={identifier} onChangeText={setIdentifier} error={error?.fields?.identifier} />
+          ) : (
+            <>
+              <Text style={styles.label}>Email</Text>
+              <TextInput
+                style={[styles.input, error?.fields?.identifier && styles.inputError]}
+                value={identifier}
+                onChangeText={setIdentifier}
+                autoCapitalize="none"
+                autoComplete="email"
+                autoCorrect={false}
+                keyboardType="email-address"
+                placeholder="you@shop.com"
+                placeholderTextColor={colors.muted}
+              />
+              {error?.fields?.identifier && <Text style={styles.fieldError}>{error.fields.identifier}</Text>}
+            </>
+          )}
 
           <Text style={styles.label}>Password</Text>
           <TextInput
@@ -79,6 +108,8 @@ export default function LoginScreen() {
             onSubmitEditing={onSubmit}
           />
           {error?.fields?.password && <Text style={styles.fieldError}>{error.fields.password}</Text>}
+
+          <Text style={styles.help}>Forgot your password? Ask your shop admin to set a temporary one.</Text>
 
           <Pressable
             onPress={onSubmit}
@@ -125,6 +156,12 @@ const styles = StyleSheet.create({
   },
   inputError: { borderColor: colors.danger },
   fieldError: { color: colors.danger, fontSize: 12, marginTop: 4 },
+  help: { color: colors.muted, fontSize: 13, marginTop: 16 },
+  switch: { flexDirection: 'row', alignSelf: 'flex-start', backgroundColor: colors.white, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, padding: 4 },
+  switchItem: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
+  switchActive: { backgroundColor: colors.brandSoft },
+  switchText: { color: colors.muted, fontWeight: '600' },
+  switchTextActive: { color: colors.brandDark },
   button: {
     marginTop: 28,
     backgroundColor: colors.brand,

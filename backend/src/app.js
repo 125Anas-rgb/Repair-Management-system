@@ -6,6 +6,8 @@ const env = require('./config/env');
 const prisma = require('./db');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
 const authRoutes = require('./modules/auth/auth.routes');
+const shopRoutes = require('./modules/shops/shops.routes');
+const staffRoutes = require('./modules/staff/staff.routes');
 
 const app = express();
 
@@ -28,6 +30,8 @@ app.get('/api/v1/health', async (req, res) => {
 });
 
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/shops', shopRoutes);
+app.use('/api/v1/staff', staffRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

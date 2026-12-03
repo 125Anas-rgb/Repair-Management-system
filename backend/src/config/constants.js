@@ -2,8 +2,10 @@
 
 const SHOP_STATUSES = ['PENDING_VERIFICATION', 'ACTIVE', 'CLOSURE_REQUESTED', 'CLOSED', 'SUSPENDED'];
 
-// Roles a user can hold inside one shop (FR-70).
+// Roles inside one shop (FR-70). Exactly one member is SHOP_ADMIN (Shop.primaryAdminId).
+// Every member can also have work roles: FRONT_DESK, TECHNICIAN, or both.
 const SHOP_ROLES = ['SHOP_ADMIN', 'FRONT_DESK', 'TECHNICIAN'];
+const WORK_ROLES = ['FRONT_DESK', 'TECHNICIAN'];
 
 // Platform-level role, separate from shop roles (FR-83 to FR-86).
 const PLATFORM_ROLES = ['PLATFORM_OWNER'];
@@ -31,6 +33,7 @@ const NOTE_KINDS = ['DIAGNOSIS', 'REPAIR', 'INTERNAL'];
 module.exports = {
   SHOP_STATUSES,
   SHOP_ROLES,
+  WORK_ROLES,
   PLATFORM_ROLES,
   TICKET_STATUSES,
   TICKET_PRIORITIES,

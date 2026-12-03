@@ -19,13 +19,6 @@ enum ShopStatus {
 }
 
 
-enum ShopRole {
-  SHOP_ADMIN
-  FRONT_DESK
-  TECHNICIAN
-}
-
-
 enum PlatformRole {
   PLATFORM_OWNER
 }
@@ -76,6 +69,8 @@ model User {
   passwordHash String        @map("password_hash") @db.VarChar(100)
   platformRole PlatformRole? @map("platform_role")
   isActive     Boolean       @default(true) @map("is_active")
+  /// Set when an admin creates the account or resets the password; the user must choose a new one.
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
   lastLoginAt  DateTime?     @map("last_login_at") @db.Timestamptz(6)
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -83,11 +78,13 @@ model User {
   memberships          ShopMember[]    @relation("MemberUser")
   membershipsCreated   ShopMember[]    @relation("MemberCreatedBy")
   refreshTokens        RefreshToken[]
+  passwordResetTokens  PasswordResetToken[]
   shopsAdministered    Shop[]          @relation("ShopPrimaryAdmin")
   closuresRequested    Shop[]          @relation("ShopClosureRequestedBy")
   customerProfiles     Customer[]
   ticketsCreated       RepairTicket[]  @relation("TicketCreatedBy")
   ticketsAssigned      RepairTicket[]  @relation("TicketTechnician")
+  ticketsReturned      RepairTicket[]  @relation("TicketReturnedBy")
   photosUploaded       TicketPhoto[]
   assignmentsReceived  Assignment[]    @relation("AssignmentTechnician")
   assignmentsMade      Assignment[]    @relation("AssignmentAssignedBy")
@@ -137,15 +134,20 @@ model Shop {
   @@map("shops")
 }
 
+/// A person working in a shop. The shop admin is the one member whose user is Shop.primaryAdminId,
+/// so every shop has exactly one admin. Work roles: front desk, technician, or both.
 model ShopMember {
-  id        String   @id @default(uuid()) @db.Uuid
-  shopId    String   @map("shop_id") @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  role      ShopRole
-  isActive  Boolean  @default(true) @map("is_active")
-  createdBy String?  @map("created_by") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id           String   @id @default(uuid()) @db.Uuid
+  shopId       String   @map("shop_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  /// Works at the counter: customers, ticket intake, pickup.
+  isFrontDesk  Boolean  @default(false) @map("is_front_desk")
+  /// Repairs devices: can be assigned tickets.
+  isTechnician Boolean  @default(false) @map("is_technician")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdBy    String?  @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   shop    Shop  @relation(fields: [shopId], references: [id], onDelete: Cascade)
   user    User  @relation("MemberUser", fields: [userId], references: [id], onDelete: Cascade)
@@ -153,6 +155,20 @@ model ShopMember {
 
   @@unique([shopId, userId])
   @@map("shop_members")
+}
+
+/// One-time password reset link (FR-04). Only the SHA-256 hash of the token is stored.
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_tokens")
 }
 
 model RefreshToken {
@@ -206,6 +222,9 @@ model RepairTicket {
   status               TicketStatus   @default(RECEIVED)
   assignedTechnicianId String?        @map("assigned_technician_id") @db.Uuid
   cancelReason         String?        @map("cancel_reason") @db.VarChar(500)
+  /// When the device was handed back to the customer (after Completed, Cancelled or Unrepairable).
+  deviceReturnedAt     DateTime?      @map("device_returned_at") @db.Timestamptz(6)
+  deviceReturnedById   String?        @map("device_returned_by") @db.Uuid
   version              Int            @default(1)
   createdById          String         @map("created_by") @db.Uuid
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -215,6 +234,7 @@ model RepairTicket {
   customer           Customer @relation(fields: [customerId], references: [id])
   assignedTechnician User?    @relation("TicketTechnician", fields: [assignedTechnicianId], references: [id])
   createdBy          User     @relation("TicketCreatedBy", fields: [createdById], references: [id])
+  deviceReturnedBy   User?    @relation("TicketReturnedBy", fields: [deviceReturnedById], references: [id])
 
   photos        TicketPhoto[]
   assignments   Assignment[]

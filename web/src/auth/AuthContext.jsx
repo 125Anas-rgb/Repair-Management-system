@@ -12,27 +12,38 @@ export function AuthProvider({ children }) {
     setSession(null);
   }, []);
 
+  /** Store a full session returned by login, register or change-password. */
+  const applySession = useCallback((data) => {
+    saveSession(data);
+    setSession(data);
+  }, []);
+
+  /** Reload user, shops and role from the server (e.g. after editing the shop name). */
+  const refreshMe = useCallback(async () => {
+    const { data } = await api.get('/auth/me');
+    const next = { ...loadSession(), ...data };
+    saveSession(next);
+    setSession(next);
+    return next;
+  }, []);
+
   // Confirm a stored session is still valid when the app opens.
   useEffect(() => {
     setOnSessionExpired(clear);
     if (!loadSession()) return;
-    api
-      .get('/auth/me')
-      .then(({ data }) => {
-        const next = { ...loadSession(), ...data };
-        saveSession(next);
-        setSession(next);
-      })
+    refreshMe()
       .catch(() => clear())
       .finally(() => setChecking(false));
-  }, [clear]);
+  }, [clear, refreshMe]);
 
-  const login = useCallback(async (email, password) => {
-    const { data } = await api.post('/auth/login', { email, password });
-    saveSession(data);
-    setSession(data);
-    return data;
-  }, []);
+  const login = useCallback(
+    async (identifier, password) => {
+      const { data } = await api.post('/auth/login', { identifier, password });
+      applySession(data);
+      return data;
+    },
+    [applySession],
+  );
 
   const logout = useCallback(async () => {
     const current = loadSession();
@@ -47,12 +58,16 @@ export function AuthProvider({ children }) {
       session,
       user: session?.user || null,
       shop: session?.activeShop || null,
-      role: session?.activeShop?.role || null,
+      roles: session?.activeShop?.roles || [],
+      isAdmin: Boolean(session?.activeShop?.isAdmin),
+      memberships: session?.memberships || [],
       checking,
       login,
       logout,
+      applySession,
+      refreshMe,
     }),
-    [session, checking, login, logout],
+    [session, checking, login, logout, applySession, refreshMe],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

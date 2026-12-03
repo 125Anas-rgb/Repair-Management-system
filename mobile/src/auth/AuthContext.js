@@ -30,11 +30,20 @@ export function AuthProvider({ children }) {
     })();
   }, [clear]);
 
-  const login = useCallback(async (email, password) => {
-    const { data } = await api.post('/auth/login', { email, password });
+  /** Store a full session returned by login or change-password. */
+  const applySession = useCallback(async (data) => {
     await saveSession(data);
     setSession(data);
   }, []);
+
+  // Sign in with phone number or email (FR-02).
+  const login = useCallback(
+    async (identifier, password) => {
+      const { data } = await api.post('/auth/login', { identifier, password });
+      await applySession(data);
+    },
+    [applySession],
+  );
 
   const logout = useCallback(async () => {
     const current = await loadSession();
@@ -46,12 +55,14 @@ export function AuthProvider({ children }) {
     () => ({
       user: session?.user || null,
       shop: session?.activeShop || null,
-      role: session?.activeShop?.role || null,
+      roles: session?.activeShop?.roles || [],
+      isAdmin: Boolean(session?.activeShop?.isAdmin),
       checking,
       login,
       logout,
+      applySession,
     }),
-    [session, checking, login, logout],
+    [session, checking, login, logout, applySession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

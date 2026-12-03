@@ -1,20 +1,19 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import Logo from './Logo';
-
-const ROLE_LABEL = { SHOP_ADMIN: 'Shop admin', FRONT_DESK: 'Front desk', TECHNICIAN: 'Technician' };
+import { hasRole, rolesLabel } from '../lib/labels';
 
 // Which roles see which menu item. Items marked soon are built in later milestones.
 const NAV = [
   { to: '/', label: 'Dashboard', roles: ['SHOP_ADMIN', 'FRONT_DESK', 'TECHNICIAN'], end: true },
   { to: '/tickets', label: 'Tickets', roles: ['SHOP_ADMIN', 'FRONT_DESK', 'TECHNICIAN'], soon: true },
-  { to: '/staff', label: 'Staff', roles: ['SHOP_ADMIN'], soon: true },
-  { to: '/settings', label: 'Shop settings', roles: ['SHOP_ADMIN'], soon: true },
+  { to: '/staff', label: 'Staff', roles: ['SHOP_ADMIN'] },
+  { to: '/settings', label: 'Shop settings', roles: ['SHOP_ADMIN'] },
 ];
 
 export default function AppLayout() {
-  const { user, shop, role, logout } = useAuth();
-  const items = NAV.filter((n) => n.roles.includes(role));
+  const { user, shop, roles, logout } = useAuth();
+  const items = NAV.filter((n) => hasRole(roles, ...n.roles));
 
   return (
     <div className="flex h-full">
@@ -55,7 +54,10 @@ export default function AppLayout() {
         </nav>
         <div className="border-t border-slate-200 p-4">
           <p className="truncate text-sm font-medium">{user?.fullName}</p>
-          <p className="text-xs text-slate-500">{ROLE_LABEL[role] || 'No role'}</p>
+          <p className="text-xs text-slate-500">{rolesLabel(roles)}</p>
+          <Link to="/change-password" className="mt-2 block text-xs font-medium text-brand-700 hover:underline">
+            Change password
+          </Link>
           <button
             type="button"
             onClick={logout}

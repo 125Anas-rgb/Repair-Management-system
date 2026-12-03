@@ -1,11 +1,12 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
 import { colors } from '../theme/colors';
+import { formatPhone } from '../lib/phone';
 
-const ROLE_LABEL = { SHOP_ADMIN: 'Shop admin', FRONT_DESK: 'Front desk', TECHNICIAN: 'Technician' };
+import { rolesLabel } from '../lib/labels';
 
 export default function HomeScreen() {
-  const { user, shop, role, logout } = useAuth();
+  const { user, shop, roles, logout } = useAuth();
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ padding: 20 }}>
@@ -20,8 +21,8 @@ export default function HomeScreen() {
 
       <View style={styles.card}>
         <Text style={styles.cardLabel}>YOUR ROLE</Text>
-        <Text style={styles.cardValue}>{ROLE_LABEL[role] || 'None'}</Text>
-        <Text style={styles.cardHint}>{user?.email}</Text>
+        <Text style={styles.cardValue}>{rolesLabel(roles)}</Text>
+        <Text style={styles.cardHint}>{formatPhone(user?.phone)}</Text>
       </View>
 
       <View style={[styles.card, styles.placeholder]}>

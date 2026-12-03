@@ -11,7 +11,7 @@ Multi-platform repair ticket and customer tracking system for device repair shop
 ## Progress
 
 - [x] **10%: Foundation** (repo, database schema, seed data, auth API, web login, mobile login)
-- [ ] 20%: Shop registration, roles, staff management
+- [x] **20%: Shops and staff** (shop registration with duplicate checks, login by phone or email, staff management, roles, shop settings, password change and reset, automated API tests)
 - [ ] 30%: Customers and ticket intake, QR codes
 - [ ] 40%: Repair workflow, assignment, guest tracking API
 - [ ] 50%: Mobile ticket screens, guest tracking page, demo
@@ -84,15 +84,26 @@ netsh advfirewall firewall add rule name="RepairTrack API" dir=in action=allow p
 
 ## Demo accounts
 
-All passwords: `Password@123`
+Sign in with the phone number (pick Pakistan, then type `3001234567`) **or** the email. All passwords: `Password@123`
 
-| Email | Role | Shop |
-| --- | --- | --- |
-| admin@citymobile.pk | Shop admin | City Mobile Repair |
-| desk@citymobile.pk | Front desk | City Mobile Repair |
-| tech@citymobile.pk | Technician | City Mobile Repair |
-| admin@fixitlab.pk | Shop admin | FixIt Lab |
-| owner@repairtrack.app | Platform owner | (none) |
+| Phone | Email | Role | Shop |
+| --- | --- | --- | --- |
+| +92 300 1234567 | admin@citymobile.pk | Shop admin | City Mobile Repair |
+| +92 300 7654321 | desk@citymobile.pk | Front desk | City Mobile Repair |
+| +92 311 1234567 | tech@citymobile.pk | Technician | City Mobile Repair |
+| +92 321 1234567 | admin@fixitlab.pk | Shop admin + Technician (small shop) | FixIt Lab |
+| (see seed) | owner@repairtrack.app | Platform owner | (none) |
+
+## Updating after pulling a new milestone
+
+When a milestone changes the database schema, run this once in `backend/`:
+
+```bat
+npm install
+npx prisma migrate dev --name <milestone name>
+```
+
+Milestone 2 used `--name milestone2_staff_and_passwords`. A migration that is already in the folder (like `..._phones_international`) is applied by the same command. Prisma compares the schema with your database, writes a new migration file and applies it. Your existing data stays.
 
 ## Useful commands (in `backend/`)
 
@@ -103,18 +114,24 @@ All passwords: `Password@123`
 | `npm run db:seed` | Reset demo data |
 | `npm run db:reset` | Drop everything, re-run all migrations and the seed |
 | `npm run db:studio` | Open Prisma Studio to browse the data in your browser |
+| `npm test` | Run the automated API tests (server does not need to be running; test data is cleaned up afterwards) |
 
 ## API so far
 
 Base URL: `http://localhost:4000/api/v1`. See `docs/API.md`.
 
-## Push to GitHub (once Git is installed)
+## Working with Git
+
+One branch per milestone, merged into `main` through a pull request on GitHub:
 
 ```bat
-git init
+git checkout main
+git pull
+git checkout -b <milestone branch>
+REM ...work...
 git add .
-git commit -m "Milestone 1: foundation and auth"
-git branch -M main
-git remote add origin https://github.com/125Anas-rgb/Repair-Management-system.git
-git push -u origin main
+git commit -m "Milestone N: ..."
+git push -u origin <milestone branch>
 ```
+
+See also `docs/SRS-CHANGES.md` for requirements added or changed during development.

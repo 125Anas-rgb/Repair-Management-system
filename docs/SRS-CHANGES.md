@@ -1,0 +1,15 @@
+# Changes to the SRS (v1.2) agreed during development
+
+Add these to the next SRS version so the document matches the system.
+
+| ID | Change | Reason | Built in |
+| --- | --- | --- | --- |
+| FR-02 (updated) | Users sign in with **phone number or email**. Phone is required and unique for every user; email is optional. | Many shop staff in Pakistan have no work email. | Milestone 2 |
+| FR-90 (new) | **International phone numbers.** Every phone field has a country picker; the calling code appears automatically and the number is checked against that country's digit rules (typing stops at the country's maximum). People's phones must be mobile numbers; shop phones may be landlines. Numbers are stored in E.164 format (+923001234567). | Accurate numbers for SMS notifications and customers abroad. | Milestone 2 |
+| FR-04 (updated) | Password reset by one-time link (30 minutes). Until SMS/email are connected (module 9) the link is shown in the backend log, and in development on screen. Shop admins can also set a temporary password for their staff. | Staff without email still need a way back in. | Milestone 2 |
+| FR-06 (updated) | Accounts created by a shop admin get a temporary password and **must change it at first sign-in**. | The admin should not know staff passwords. | Milestone 2 |
+| FR-70 (updated) | **Roles.** Each shop has exactly one Shop admin. Staff work as Front desk, Technician, or **both** (small shops). The admin can do everything front desk can and may also work as technician. Nobody can deactivate themselves; the admin cannot be deactivated. | Small shops have few people doing several jobs; one admin keeps responsibility clear. | Milestone 2 |
+| FR-91 (new) | **Change shop admin.** Only the current admin can hand the admin role to an active staff member, confirmed with their password. The old admin then becomes Front desk, Technician, both, or leaves the shop. Recorded in the audit log. | Shops change owners or managers; there must never be zero or two admins. | Milestone 2 |
+| FR-87 (new) | **Customer cancellation.** Front desk can cancel a ticket on the customer's request (reason required) while it is Received, Diagnosing or Awaiting approval. Customer self-cancel from the tracking page or app comes in the second half, confirmed by an OTP sent to the customer's phone (same OTP as FR-23). Once a ticket is Repairing it cannot be cancelled online. | Work and parts may already be used after repair starts; a guest link alone is not proof of identity. | M4 (staff), M7–8 (customer) |
+| FR-88 (new) | **Unrepairable.** Only the assigned technician or the shop admin can mark a ticket Unrepairable, from Diagnosing, Awaiting parts or Repairing, with a required reason that the customer can see. | Clear responsibility and an explanation for the customer. | Milestone 4 |
+| FR-89 (new) | **Device returned.** Front desk records when a device is handed back (date and staff member), for Completed, Cancelled and Unrepairable tickets. | The status says what happened to the repair; this records what happened to the device. | Milestone 4 (fields added in M2) |

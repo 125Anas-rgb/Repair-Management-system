@@ -60,6 +60,12 @@ enum NoteKind {
   INTERNAL
 }
 
+/// Overall outcome of a quality-check test report (FR-48).
+enum QcResult {
+  PASSED
+  FAILED
+}
+
 
 model User {
   id           String        @id @default(uuid()) @db.Uuid
@@ -90,6 +96,7 @@ model User {
   assignmentsMade      Assignment[]    @relation("AssignmentAssignedBy")
   statusChanges        StatusHistory[]
   notes                TicketNote[]
+  qualityChecks        QualityCheck[]
   guestTokensCreated   GuestToken[]
   auditLogs            AuditLog[]
 
@@ -129,6 +136,7 @@ model Shop {
   notes         TicketNote[]
   guestTokens   GuestToken[]
   auditLogs     AuditLog[]
+  qualityChecks QualityCheck[]
 
   @@unique([normalizedName, normalizedCity])
   @@map("shops")
@@ -241,6 +249,7 @@ model RepairTicket {
   statusHistory StatusHistory[]
   notes         TicketNote[]
   guestTokens   GuestToken[]
+  qualityChecks QualityCheck[]
 
   @@index([shopId, status])
   @@index([shopId, createdAt])
@@ -318,6 +327,30 @@ model TicketNote {
   author User         @relation(fields: [authorId], references: [id])
 
   @@map("ticket_notes")
+}
+
+/// Test report written by the technician when a ticket leaves Quality check (FR-48).
+/// PASSED when the device goes to Ready for pickup; FAILED when it goes back to Repairing or
+/// Diagnosing, or becomes Unrepairable.
+model QualityCheck {
+  id           String       @id @default(uuid()) @db.Uuid
+  shopId       String       @map("shop_id") @db.Uuid
+  ticketId     String       @map("ticket_id") @db.Uuid
+  testedById   String       @map("tested_by") @db.Uuid
+  result       QcResult
+  /// What the technician tested and found, in their own words.
+  report       String?      @map("comments") @db.VarChar(1000)
+  /// Reserved for a shop-defined checklist (FR-47, second half). Empty list for now.
+  items        Json
+  nextStatus   TicketStatus @map("next_status")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  shop     Shop         @relation(fields: [shopId], references: [id])
+  ticket   RepairTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  testedBy User         @relation(fields: [testedById], references: [id])
+
+  @@index([ticketId, createdAt])
+  @@map("quality_checks")
 }
 
 model GuestToken {

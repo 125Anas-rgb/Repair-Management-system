@@ -12,8 +12,8 @@ Multi-platform repair ticket and customer tracking system for device repair shop
 
 - [x] **10%: Foundation** (repo, database schema, seed data, auth API, web login, mobile login)
 - [x] **20%: Shops and staff** (shop registration with duplicate checks, login by phone or email, staff management, roles, shop settings, password change and reset, automated API tests)
-- [ ] 30%: Customers and ticket intake, QR codes
-- [ ] 40%: Repair workflow, assignment, guest tracking API
+- [x] **30%: Customers and ticket intake** (book a repair at the counter, returning-customer lookup, photos, printable receipt with QR tracking code, ticket list and search, edit with conflict check, cancel, dashboard numbers)
+- [x] **40%: Repair workflow** (assign technicians, status steps with rules, notes, device return, customer tracking page behind the QR code)
 - [ ] 50%: Mobile ticket screens, guest tracking page, demo
 
 ## First-time setup on Windows

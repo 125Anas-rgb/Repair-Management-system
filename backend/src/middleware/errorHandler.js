@@ -12,6 +12,16 @@ function errorHandler(err, req, res, next) {
     return res.status(409).json({ error: { code: 'CONFLICT', message: 'This record already exists.' } });
   }
 
+  // Upload limits (multer): too big, too many files, wrong field name.
+  if (err.name === 'MulterError') {
+    const messages = {
+      LIMIT_FILE_SIZE: 'Each photo must be 5 MB or smaller.',
+      LIMIT_FILE_COUNT: 'Upload at most 5 photos at a time.',
+      LIMIT_UNEXPECTED_FILE: 'Send photos in the "photos" field.',
+    };
+    return res.status(400).json({ error: { code: 'BAD_REQUEST', message: messages[err.code] || err.message } });
+  }
+
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: { code: 'BAD_REQUEST', message: 'Request body is not valid JSON.' } });
   }

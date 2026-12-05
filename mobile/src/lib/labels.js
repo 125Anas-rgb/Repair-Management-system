@@ -7,17 +7,15 @@ export const hasRole = (roles = [], ...wanted) => roles.some((r) => wanted.inclu
 
 /**
  * One readable label for a list of roles:
- * ['SHOP_ADMIN','FRONT_DESK','TECHNICIAN'] → 'Shop admin · Technician'
+ * ['SHOP_ADMIN','FRONT_DESK','TECHNICIAN'] → 'Shop admin · Front desk + Technician'
  * ['FRONT_DESK','TECHNICIAN'] → 'Front desk + Technician'
  */
 export function rolesLabel(roles = []) {
-  if (roles.includes('SHOP_ADMIN')) return roles.includes('TECHNICIAN') ? 'Shop admin · Technician' : 'Shop admin';
   const fd = roles.includes('FRONT_DESK');
   const tech = roles.includes('TECHNICIAN');
-  if (fd && tech) return 'Front desk + Technician';
-  if (fd) return 'Front desk';
-  if (tech) return 'Technician';
-  return 'No role';
+  const work = fd && tech ? 'Front desk + Technician' : fd ? 'Front desk' : tech ? 'Technician' : '';
+  if (roles.includes('SHOP_ADMIN')) return work ? `Shop admin · ${work}` : 'Shop admin';
+  return work || 'No role';
 }
 
 /** Choices for a staff member's work (a shop's single admin is changed separately). */

@@ -31,7 +31,7 @@ async function listStaff(ctx, { role, status = 'all' }) {
   const shop = await prisma.shop.findUnique({ where: { id: ctx.shopId } });
   const where = { shopId: ctx.shopId };
   if (role === 'SHOP_ADMIN') where.userId = shop.primaryAdminId;
-  if (role === 'FRONT_DESK') where.OR = [{ isFrontDesk: true }, { userId: shop.primaryAdminId }];
+  if (role === 'FRONT_DESK') where.isFrontDesk = true;
   if (role === 'TECHNICIAN') where.isTechnician = true;
   if (status === 'active') where.isActive = true;
   if (status === 'inactive') where.isActive = false;
@@ -137,8 +137,8 @@ async function updateStaff(ctx, memberId, changes, ip) {
 
   const memberData = {};
   if (changes.roles !== undefined) {
-    // For the admin only the technician flag matters (front desk is included in admin).
-    const flags = isAdmin ? { isFrontDesk: false, isTechnician: changes.roles.includes('TECHNICIAN') } : flagsFromRoles(changes.roles);
+    // The admin may also work as front desk, technician, both, or neither.
+    const flags = flagsFromRoles(changes.roles);
     if (flags.isFrontDesk !== member.isFrontDesk || flags.isTechnician !== member.isTechnician) {
       Object.assign(memberData, flags);
       changed.roles = { from: memberRoles(member, shop), to: memberRoles({ ...member, ...flags }, shop) };

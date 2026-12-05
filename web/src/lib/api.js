@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api/v1';
+// Same computer name the page was opened with, so a phone that opens http://192.168.x.x:5173 also reaches the API on that PC.
+const API_URL = import.meta.env.VITE_API_URL || `${window.location.protocol}//${window.location.hostname}:4000/api/v1`;
 const STORAGE_KEY = 'repairtrack.session';
 
 // --- session storage (access + refresh token) ---------------------------

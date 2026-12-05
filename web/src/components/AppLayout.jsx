@@ -6,7 +6,7 @@ import { hasRole, rolesLabel } from '../lib/labels';
 // Which roles see which menu item. Items marked soon are built in later milestones.
 const NAV = [
   { to: '/', label: 'Dashboard', roles: ['SHOP_ADMIN', 'FRONT_DESK', 'TECHNICIAN'], end: true },
-  { to: '/tickets', label: 'Tickets', roles: ['SHOP_ADMIN', 'FRONT_DESK', 'TECHNICIAN'], soon: true },
+  { to: '/tickets', label: 'Tickets', roles: ['SHOP_ADMIN', 'FRONT_DESK', 'TECHNICIAN'] },
   { to: '/staff', label: 'Staff', roles: ['SHOP_ADMIN'] },
   { to: '/settings', label: 'Shop settings', roles: ['SHOP_ADMIN'] },
 ];
@@ -17,7 +17,7 @@ export default function AppLayout() {
 
   return (
     <div className="flex h-full">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex print:!hidden">
         <div className="border-b border-slate-200 px-5 py-4">
           <Logo />
         </div>
@@ -69,13 +69,13 @@ export default function AppLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
+        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden print:hidden">
           <Logo />
           <button type="button" onClick={logout} className="text-sm text-slate-600">
             Sign out
           </button>
         </header>
-        <main className="flex-1 overflow-y-auto p-6 md:p-8">
+        <main className="flex-1 overflow-y-auto p-6 md:p-8 print:overflow-visible print:p-0">
           <Outlet />
         </main>
       </div>

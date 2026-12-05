@@ -45,11 +45,16 @@ const shopSchema = z.object(shopFields);
 const registerSchema = z.object({
   shop: shopSchema,
   admin: z.object({ fullName, phone: mobilePhone, email: optionalEmail, password }),
+  alsoFrontDesk: z.boolean().optional(), // owner also works at the counter (books tickets)
   alsoTechnician: z.boolean().optional(), // owner also repairs devices
 });
 
 // Signed-in user without a shop: only the shop is needed (FR-72).
-const registerAsUserSchema = z.object({ shop: shopSchema, alsoTechnician: z.boolean().optional() });
+const registerAsUserSchema = z.object({
+  shop: shopSchema,
+  alsoFrontDesk: z.boolean().optional(),
+  alsoTechnician: z.boolean().optional(),
+});
 
 const transferSchema = z.object({
   newAdminMemberId: z.string({ required_error: 'Choose the new shop admin.' }).uuid('Choose the new shop admin.'),

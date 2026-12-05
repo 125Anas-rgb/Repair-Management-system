@@ -134,7 +134,7 @@ export default function StaffPage() {
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
                       {/* Admin always includes front desk, so only show the extra technician badge. */}
-                      {(m.isAdmin ? m.roles.filter((r) => r !== 'FRONT_DESK') : m.roles).map((r) => (
+                      {m.roles.map((r) => (
                         <Badge key={r} tone={ROLE_TONE[r]}>
                           {ROLE_LABEL[r]}
                         </Badge>
@@ -194,13 +194,16 @@ function StaffFormModal({ member, onClose, onDone }) {
     phone: member?.phone || '',
     email: member?.email || '',
     work: member ? rolesToChoice(member.roles) : 'TECHNICIAN',
+    adminDesk: Boolean(member?.roles.includes('FRONT_DESK')),
     adminTech: Boolean(member?.roles.includes('TECHNICIAN')),
     password: '',
   });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const onChange = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
-  const roles = editingAdmin ? (form.adminTech ? ['TECHNICIAN'] : []) : choiceToRoles(form.work);
+  const roles = editingAdmin
+    ? [...(form.adminDesk ? ['FRONT_DESK'] : []), ...(form.adminTech ? ['TECHNICIAN'] : [])]
+    : choiceToRoles(form.work);
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -234,8 +237,21 @@ function StaffFormModal({ member, onClose, onDone }) {
           <fieldset className="rounded-lg border border-slate-200 p-3">
             <legend className="px-1 text-sm font-medium text-slate-700">Role</legend>
             <p className="text-sm text-slate-600">
-              <span className="font-medium">Shop admin.</span> Includes everything front desk can do.
+              <span className="font-medium">Shop admin.</span> Manages staff and shop details, sees every ticket and can close one that
+              has a problem. Tick what else this person does:
             </p>
+            <label className="mt-3 flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.adminDesk}
+                onChange={(e) => setForm((f) => ({ ...f, adminDesk: e.target.checked }))}
+                className="mt-0.5 h-4 w-4 accent-brand-600"
+              />
+              <span>
+                <span className="font-medium">Also works front desk</span>
+                <span className="block text-xs text-slate-500">Books tickets, talks to customers, hands devices back.</span>
+              </span>
+            </label>
             <label className="mt-3 flex items-start gap-2 text-sm">
               <input
                 type="checkbox"

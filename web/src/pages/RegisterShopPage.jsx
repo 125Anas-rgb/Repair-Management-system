@@ -18,6 +18,7 @@ export default function RegisterShopPage() {
   const { user, shop: activeShop, applySession, logout } = useAuth();
   const [shop, setShop] = useState(EMPTY_SHOP);
   const [admin, setAdmin] = useState(EMPTY_ADMIN);
+  const [alsoFrontDesk, setAlsoFrontDesk] = useState(true);
   const [alsoTechnician, setAlsoTechnician] = useState(false);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -42,8 +43,8 @@ export default function RegisterShopPage() {
     try {
       const { confirm: _confirm, ...adminBody } = admin; // confirm is only checked here, not sent
       const { data } = signedIn
-        ? await api.post('/shops', { shop, alsoTechnician })
-        : await api.post('/shops/register', { shop, admin: adminBody, alsoTechnician });
+        ? await api.post('/shops', { shop, alsoFrontDesk, alsoTechnician })
+        : await api.post('/shops/register', { shop, admin: adminBody, alsoFrontDesk, alsoTechnician });
       setJustRegistered(true);
       applySession(data);
     } catch (err) {
@@ -126,7 +127,19 @@ export default function RegisterShopPage() {
             </Card>
           )}
 
-          <Card title="Your role" description="You become the shop admin: you manage staff and settings, and can do everything front desk does.">
+          <Card title="Your role" description="You become the shop admin: you manage staff and shop details. Tick what else you do in the shop.">
+            <label className="mb-4 flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={alsoFrontDesk}
+                onChange={(e) => setAlsoFrontDesk(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-brand-600"
+              />
+              <span>
+                <span className="font-medium">I also work at the counter (front desk)</span>
+                <span className="block text-slate-500">Book repairs, talk to customers and hand devices back. Untick if only your staff do this.</span>
+              </span>
+            </label>
             <label className="flex items-start gap-3 text-sm">
               <input
                 type="checkbox"

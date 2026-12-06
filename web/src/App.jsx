@@ -7,6 +7,11 @@ import RegisterShopPage from './pages/RegisterShopPage';
 import DashboardPage from './pages/DashboardPage';
 import StaffPage from './pages/StaffPage';
 import ShopSettingsPage from './pages/ShopSettingsPage';
+import TicketsPage from './pages/TicketsPage';
+import NewTicketPage from './pages/NewTicketPage';
+import TicketDetailPage from './pages/TicketDetailPage';
+import TicketReceiptPage from './pages/TicketReceiptPage';
+import TrackPage from './pages/TrackPage';
 import { ChangePasswordPage, ForgotPasswordPage, PlatformPage, ResetPasswordPage } from './pages/PasswordPages';
 
 export default function App() {
@@ -19,6 +24,8 @@ export default function App() {
           <Route path="/register" element={<RegisterShopPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
+          {/* Customer tracking page opened from the QR code (no sign-in) */}
+          <Route path="/track/:token" element={<TrackPage />} />
 
           {/* Signed in, shop not required */}
           <Route element={<ProtectedRoute allowNoShop />}>
@@ -30,6 +37,12 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
               <Route index element={<DashboardPage />} />
+              <Route path="/tickets" element={<TicketsPage />} />
+              <Route path="/tickets/:id" element={<TicketDetailPage />} />
+              <Route path="/tickets/:id/receipt" element={<TicketReceiptPage />} />
+              <Route element={<ProtectedRoute roles={['FRONT_DESK']} />}>
+                <Route path="/tickets/new" element={<NewTicketPage />} />
+              </Route>
               <Route element={<ProtectedRoute roles={['SHOP_ADMIN']} />}>
                 <Route path="/staff" element={<StaffPage />} />
                 <Route path="/settings" element={<ShopSettingsPage />} />

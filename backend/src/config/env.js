@@ -20,4 +20,9 @@ const env = {
   webAppUrl: process.env.WEB_APP_URL || 'http://localhost:5173',
 };
 
+// Key that turns a tracking-link id into the token printed in the QR code (HMAC-SHA256).
+// Optional in .env: TRACKING_LINK_SECRET. Without it, a key is derived from JWT_ACCESS_SECRET.
+// Changing it makes existing QR codes impossible to show again (they keep working, only reprinting needs a new one).
+env.trackingSecret = process.env.TRACKING_LINK_SECRET || `tracking:${env.jwt.accessSecret}`;
+
 module.exports = env;

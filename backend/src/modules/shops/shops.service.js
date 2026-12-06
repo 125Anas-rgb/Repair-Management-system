@@ -76,10 +76,11 @@ async function uniqueShopCode(tx) {
  * in ONE transaction: either all exist afterwards or none do (FR-68).
  * - New visitor: `admin` holds the new account's details.
  * - Signed-in user without a shop (FR-72): `currentUserId` is used as the admin instead.
- * `alsoTechnician`: small shops where the owner also repairs devices.
+ * `alsoFrontDesk` / `alsoTechnician`: the owner also works at the counter and/or repairs devices
+ * (small shops). Without them the admin only manages staff and shop details.
  * Returns a session, so the new admin is signed straight into the new shop.
  */
-async function registerShop({ shop, admin, alsoTechnician = false }, currentUserId, ip) {
+async function registerShop({ shop, admin, alsoFrontDesk = false, alsoTechnician = false }, currentUserId, ip) {
   const shopData = prepareShopData(shop);
 
   const shopFields = await findShopConflicts(shopData);
@@ -117,7 +118,7 @@ async function registerShop({ shop, admin, alsoTechnician = false }, currentUser
         shopCode: await uniqueShopCode(tx),
         status: 'ACTIVE',
         primaryAdminId: user.id,
-        members: { create: { userId: user.id, isTechnician: Boolean(alsoTechnician) } },
+        members: { create: { userId: user.id, isFrontDesk: Boolean(alsoFrontDesk), isTechnician: Boolean(alsoTechnician) } },
       },
     });
 

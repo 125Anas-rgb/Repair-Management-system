@@ -1,7 +1,9 @@
 import axios from 'axios';
 
-// Same computer name the page was opened with, so a phone that opens http://192.168.x.x:5173 also reaches the API on that PC.
-const API_URL = import.meta.env.VITE_API_URL || `${window.location.protocol}//${window.location.hostname}:4000/api/v1`;
+// In development the API is reached through the web app's own address (/api, passed on by Vite to
+// the backend on port 4000), so it works the same on the PC and on a phone. Set VITE_API_URL for a
+// separately hosted API.
+const API_URL = import.meta.env.VITE_API_URL || '/api/v1';
 const STORAGE_KEY = 'repairtrack.session';
 
 // --- session storage (access + refresh token) ---------------------------

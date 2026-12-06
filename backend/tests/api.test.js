@@ -83,6 +83,8 @@ after(async () => {
   await prisma.statusHistory.deleteMany(inShops);
   await prisma.ticketNote.deleteMany(inShops);
   await prisma.qualityCheck.deleteMany(inShops);
+  await prisma.approvalMessage.deleteMany(inShops);
+  await prisma.approvalRequest.deleteMany(inShops);
   await prisma.assignment.deleteMany(inShops);
   await prisma.ticketPhoto.deleteMany(inShops);
   await prisma.repairTicket.deleteMany(inShops);
@@ -581,6 +583,16 @@ const ticketFor = async (name, digit) => {
   assert.equal(res.status, 201, JSON.stringify(res.body));
   return res.body.ticket;
 };
+// Front desk assigns; the technician accepts (asked only when the shop has other technicians).
+const assignAccepted = async (t, technicianId, token) => {
+  let res = (await call('POST', `/tickets/${t.id}/assign`, { token: deskToken, body: { technicianId, version: t.version } })).body;
+  if (res.assignmentStatus === 'PENDING') {
+    res = (await call('POST', `/tickets/${t.id}/assignment/respond`, { token, body: { accept: true, version: res.version } })).body;
+  }
+  return res;
+};
+const trackToken = async (t) =>
+  (await call('GET', `/tickets/${t.id}/tracking-link`, { token: deskToken })).body.tracking.url.split('/track/')[1];
 const move = (t, to, token, message, testReport) =>
   call('POST', `/tickets/${t.id}/status`, {
     token,
@@ -617,9 +629,16 @@ test('repair workflow: allowed steps only, by the right person, each one in the 
   t = assigned.body;
   assert.equal(t.assignedTechnician.id, techId);
   assert.equal(t.assignments.length, 1);
+  assert.equal(t.assignmentStatus, 'PENDING', 'other technicians exist, so he may accept or decline');
 
-  // The technician now sees it, and the buttons the app shows come from the server.
-  const techView = (await call('GET', `/tickets/${t.id}`, { token: techToken })).body;
+  // The technician sees it, but must accept the job before working on it.
+  let techView = (await call('GET', `/tickets/${t.id}`, { token: techToken })).body;
+  assert.equal(techView.actions.canRespondToAssignment, true);
+  assert.deepEqual(techView.actions.transitions, []);
+  assert.equal((await move(t, 'DIAGNOSING', techToken)).status, 403);
+  t = (await call('POST', `/tickets/${t.id}/assignment/respond`, { token: techToken, body: { accept: true, version: t.version } })).body;
+  assert.equal(t.assignmentStatus, 'ACCEPTED');
+  techView = (await call('GET', `/tickets/${t.id}`, { token: techToken })).body;
   assert.deepEqual(techView.actions.transitions.map((x) => x.to), ['DIAGNOSING']);
   assert.equal(techView.actions.canAssign, false);
   const deskView = (await call('GET', `/tickets/${t.id}`, { token: deskToken })).body;
@@ -634,10 +653,23 @@ test('repair workflow: allowed steps only, by the right person, each one in the 
   const stale = await call('POST', `/tickets/${t.id}/status`, { token: techToken, body: { to: 'REPAIRING', version: t.version - 1 } });
   assert.equal(stale.status, 409);
 
-  t = (await move(t, 'AWAITING_APPROVAL', techToken, 'Screen replacement needed: Rs 8,500')).body;
-  // The customer answered at the counter: front desk records the approval.
-  t = (await move(t, 'REPAIRING', deskToken, 'Customer approved the repair')).body;
+  assert.equal((await move(t, 'AWAITING_APPROVAL', techToken, 'Needs approval')).status, 400, 'must say what needs approval');
+  t = (
+    await call('POST', `/tickets/${t.id}/status`, {
+      token: techToken,
+      body: { to: 'AWAITING_APPROVAL', version: t.version, message: 'Screen replacement needed: Rs 8,500', approval: { title: 'Replace screen', estimatedCost: 8500 } },
+    })
+  ).body;
+  assert.equal(t.approval.status, 'PENDING');
+  // Only the customer can approve, on the tracking page: staff have no step from here.
+  assert.deepEqual(t.actions.transitions, []);
+  assert.equal((await move(t, 'REPAIRING', deskToken, 'Customer said yes')).status, 400);
+  assert.equal((await move(t, 'REPAIRING', techToken)).status, 400);
+  assert.equal((await call('POST', `/track/${await trackToken(t)}/approval/approve`)).status, 200);
+  t = (await call('GET', `/tickets/${t.id}`, { token: techToken })).body;
   assert.equal(t.status, 'REPAIRING');
+  assert.equal(t.approval.status, 'APPROVED');
+  assert.equal(t.approval.decidedBy, 'CUSTOMER');
   t = (await move(t, 'QUALITY_CHECK', techToken)).body;
   t = (await move(t, 'READY_FOR_PICKUP', techToken, 'Ready, please bring your receipt', 'Screen, touch, charging and calls tested: all fine.')).body;
   assert.equal(t.status, 'READY_FOR_PICKUP', 'passed test report');
@@ -655,12 +687,12 @@ test('repair workflow: allowed steps only, by the right person, each one in the 
   assert.equal(t.statusHistory[2].reason, 'Screen replacement needed: Rs 8,500');
   assert.deepEqual(t.actions.transitions, []);
   const audits = await prisma.auditLog.count({ where: { entityId: t.id, action: 'TICKET_STATUS_CHANGED' } });
-  assert.equal(audits, 6);
+  assert.equal(audits, 5, 'the approval itself was the customer\'s');
 });
 
 test('reassignment keeps the history; work cannot be left without a technician (FR-30)', async () => {
   let t = await ticketFor('Bilal Ahmed', 7);
-  t = (await call('POST', `/tickets/${t.id}/assign`, { token: deskToken, body: { technicianId: techId, version: t.version } })).body;
+  t = await assignAccepted(t, techId, techToken);
   assert.equal((await call('POST', `/tickets/${t.id}/assign`, { token: techToken, body: { technicianId: bothId, version: t.version } })).status, 403);
 
   t = (await move(t, 'DIAGNOSING', techToken)).body;
@@ -669,7 +701,7 @@ test('reassignment keeps the history; work cannot be left without a technician (
   const wrong = await call('POST', `/tickets/${t.id}/assign`, { token: deskToken, body: { technicianId: shop4.user.id, version: t.version } });
   assert.equal(wrong.status, 400, 'the admin is not a technician in this shop');
 
-  t = (await call('POST', `/tickets/${t.id}/assign`, { token: deskToken, body: { technicianId: bothId, version: t.version } })).body;
+  t = await assignAccepted(t, bothId, bothToken);
   assert.equal(t.assignedTechnician.id, bothId);
   assert.equal(t.assignments.length, 2);
   assert.ok(t.assignments[0].unassignedAt, 'first assignment closed');
@@ -704,7 +736,7 @@ test('unrepairable needs the technician or admin and a reason; then the device i
 
 test('notes: diagnosis and repair notes by the technician, internal notes by anyone (FR-31 to FR-33)', async () => {
   let t = await ticketFor('Zara Khan', 6);
-  t = (await call('POST', `/tickets/${t.id}/assign`, { token: deskToken, body: { technicianId: techId, version: t.version } })).body;
+  t = await assignAccepted(t, techId, techToken);
 
   const diag = await call('POST', `/tickets/${t.id}/notes`, {
     token: techToken,
@@ -760,7 +792,7 @@ test('guest tracking page: public, shows progress, hides staff-only data (FR-18 
 
 test('leaving quality check needs the technician\'s test report; testing can send the device back (FR-48)', async () => {
   let t = await ticketFor('Omar Farooq', 5);
-  t = (await call('POST', `/tickets/${t.id}/assign`, { token: deskToken, body: { technicianId: techId, version: t.version } })).body;
+  t = await assignAccepted(t, techId, techToken);
   for (const to of ['DIAGNOSING', 'REPAIRING', 'QUALITY_CHECK']) t = (await move(t, to, techToken)).body;
 
   // In quality check: all four ways out are offered, each asking for the report.
@@ -793,7 +825,7 @@ test('leaving quality check needs the technician\'s test report; testing can sen
 test('shop admin without work roles: sees tickets read-only and can only close one, as Cancelled with a reason', async () => {
   const admin = shop4.accessToken; // registered without front desk or technician
   let t = await ticketFor('Sana Iqbal', 4);
-  t = (await call('POST', `/tickets/${t.id}/assign`, { token: deskToken, body: { technicianId: techId, version: t.version } })).body;
+  t = await assignAccepted(t, techId, techToken);
   t = (await move(t, 'DIAGNOSING', techToken)).body;
 
   assert.equal((await call('GET', '/tickets', { token: admin })).status, 200);
@@ -837,5 +869,132 @@ test('shop admin without work roles: sees tickets read-only and can only close o
   const relogin = (await call('POST', '/auth/login', { body: { identifier: `0334${run}4`, password: adminInput(4).password } })).body;
   assert.deepEqual(relogin.activeShop.roles, ['SHOP_ADMIN', 'FRONT_DESK']);
   assert.equal((await call('GET', `/customers/lookup?phone=${phoneFor(4)}`, { token: relogin.accessToken })).status, 200);
+});
+
+test('customer approval from the tracking page: approve, decline, or message the shop (FR-26, FR-29)', async () => {
+  const toApproval = async (name, digit, approval) => {
+    let t = await ticketFor(name, digit);
+    t = await assignAccepted(t, techId, techToken);
+    t = (await move(t, 'DIAGNOSING', techToken)).body;
+    t = (await call('POST', `/tickets/${t.id}/status`, { token: techToken, body: { to: 'AWAITING_APPROVAL', version: t.version, approval } })).body;
+    const url = (await call('GET', `/tickets/${t.id}/tracking-link`, { token: deskToken })).body.tracking.url;
+    return { t, token: url.split('/track/')[1] };
+  };
+
+  // 1. The customer asks a question, the shop answers, then the customer approves.
+  const a = await toApproval('Hina Riaz', 3, { title: 'Replace battery', details: 'Original quality, 3 months warranty', estimatedCost: 6500 });
+  assert.equal(a.t.status, 'AWAITING_APPROVAL');
+  assert.equal(a.t.statusHistory.at(-1).reason, 'Your approval is needed: Replace battery: Rs 6,500');
+
+  let page = (await call('GET', `/track/${a.token}`)).body;
+  assert.equal(page.approval.title, 'Replace battery');
+  assert.equal(page.approval.estimatedCost, 6500);
+  assert.equal(page.approval.status, 'PENDING');
+  assert.ok(!JSON.stringify(page).includes('Staff 6'), 'no staff names');
+
+  const ask = await call('POST', `/track/${a.token}/approval/messages`, { body: { body: 'Is the battery original?' } });
+  assert.equal(ask.status, 201);
+  assert.deepEqual(ask.body.approval.messages.map((m) => m.from), ['YOU']);
+  let list = (await call('GET', '/tickets?q=Hina', { token: deskToken })).body.items;
+  assert.equal(list[0].customerWaiting, true, 'list shows the customer is waiting');
+
+  assert.equal((await call('POST', `/tickets/${a.t.id}/approval/messages`, { token: deskToken, body: { body: 'Yes, original, 3 months warranty.' } })).status, 201);
+  list = (await call('GET', '/tickets?q=Hina', { token: deskToken })).body.items;
+  assert.equal(list[0].customerWaiting, false);
+
+  const ok = await call('POST', `/track/${a.token}/approval/approve`);
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.ticket.status, 'REPAIRING');
+  assert.equal(ok.body.approval.status, 'APPROVED');
+  assert.equal(ok.body.approval.decidedBy, 'CUSTOMER');
+  assert.equal((await call('POST', `/track/${a.token}/approval/approve`)).status, 400, 'only once');
+  assert.equal((await call('POST', `/track/${a.token}/approval/messages`, { body: { body: 'Thanks' } })).status, 400, 'conversation closed');
+  const staffView = (await call('GET', `/tickets/${a.t.id}`, { token: deskToken })).body;
+  assert.equal(staffView.statusHistory.at(-1).actor, null, 'changed by the customer, not staff');
+  assert.equal(staffView.approval.messages.length, 2);
+  assert.equal(staffView.approval.messages[1].staff.fullName, 'Staff 5');
+
+  // 2. The customer declines: cancelled, device ready to collect.
+  const d = await toApproval('Usman Ali', 2, { title: 'Replace motherboard', estimatedCost: 22000 });
+  const no = await call('POST', `/track/${d.token}/approval/decline`, { body: { reason: 'Too expensive' } });
+  assert.equal(no.status, 200, JSON.stringify(no.body));
+  assert.equal(no.body.ticket.status, 'CANCELLED');
+  assert.equal(no.body.ticket.deviceReturnedAt, null);
+  assert.equal(no.body.timeline.at(-1).message, 'You declined the repair. Your device is ready to collect.');
+  const after = (await call('GET', `/tickets/${d.t.id}`, { token: deskToken })).body;
+  assert.equal(after.cancelReason, 'Declined by the customer: Too expensive');
+  assert.equal(after.approval.status, 'DECLINED');
+  assert.equal(after.actions.canRecordReturn, true, 'front desk hands the device back');
+
+  // 3. Nothing to answer on a ticket that is not waiting for approval; bad links refused.
+  assert.equal((await call('POST', `/track/${d.token}/approval/approve`)).status, 400);
+  assert.equal((await call('POST', '/track/not-a-real-token-1234567890/approval/approve')).status, 404);
+});
+
+test('technician accepts or declines a job; a shop\'s only technician is not asked', async () => {
+  let t = await ticketFor('Rabia Saleem', 1);
+  t = (await call('POST', `/tickets/${t.id}/assign`, { token: deskToken, body: { technicianId: techId, version: t.version } })).body;
+  assert.equal(t.assignmentStatus, 'PENDING');
+
+  assert.equal((await call('POST', `/tickets/${t.id}/assignment/respond`, { token: bothToken, body: { accept: false, reason: 'Busy', version: t.version } })).status, 403, 'not his job');
+  assert.equal((await call('POST', `/tickets/${t.id}/assignment/respond`, { token: techToken, body: { accept: false, version: t.version } })).status, 400, 'reason needed');
+  const no = await call('POST', `/tickets/${t.id}/assignment/respond`, { token: techToken, body: { accept: false, reason: 'No tools for this laptop model', version: t.version } });
+  assert.equal(no.status, 200, JSON.stringify(no.body));
+  assert.equal((await call('GET', `/tickets/${t.id}`, { token: techToken })).status, 404, 'no longer his');
+
+  t = (await call('GET', `/tickets/${t.id}`, { token: deskToken })).body;
+  assert.equal(t.assignedTechnician, null);
+  assert.equal(t.lastDecline.technician.fullName, 'Staff 6');
+  assert.equal(t.lastDecline.reason, 'No tools for this laptop model');
+  assert.equal((await call('GET', '/tickets?technician=none&q=Rabia', { token: deskToken })).body.items.length, 1, 'back in "not assigned"');
+
+  // Reassigned to another technician, who accepts.
+  t = (await call('POST', `/tickets/${t.id}/assign`, { token: deskToken, body: { technicianId: bothId, version: t.version } })).body;
+  const yes = (await call('POST', `/tickets/${t.id}/assignment/respond`, { token: bothToken, body: { accept: true, version: t.version } })).body;
+  assert.equal(yes.assignmentStatus, 'ACCEPTED');
+  assert.equal((await call('POST', `/tickets/${t.id}/assignment/respond`, { token: bothToken, body: { accept: false, reason: 'Changed my mind', version: yes.version } })).status, 400, 'answer once');
+
+  // A shop with one technician: no choice, accepted at once.
+  const soloAdmin = adminInput(5, { phone: `0334${run}8` });
+  const reg = await call('POST', '/shops/register', { body: { shop: shopInput(5), admin: soloAdmin, alsoFrontDesk: true, alsoTechnician: true } });
+  assert.equal(reg.status, 201, JSON.stringify(reg.body));
+  const login = reg.body;
+  const st = (await call('POST', '/tickets', { token: login.accessToken, body: intake({ customer: { phone: phoneFor(9), fullName: 'Solo Customer', email: '' } }) })).body.ticket;
+  const soloAssigned = (await call('POST', `/tickets/${st.id}/assign`, { token: login.accessToken, body: { technicianId: login.user.id, version: st.version } })).body;
+  assert.equal(soloAssigned.assignmentStatus, 'ACCEPTED');
+  assert.equal(soloAssigned.actions.canRespondToAssignment, false);
+});
+
+test('waiting for parts: the technician lists the parts; the customer confirms providing them and it goes back to diagnosis', async () => {
+  let t = await ticketFor('Faisal Javed', 0);
+  t = await assignAccepted(t, techId, techToken);
+  t = (await move(t, 'DIAGNOSING', techToken)).body;
+
+  assert.equal((await move(t, 'AWAITING_PARTS', techToken)).status, 400, 'parts must be written');
+  t = (
+    await call('POST', `/tickets/${t.id}/status`, {
+      token: techToken,
+      body: { to: 'AWAITING_PARTS', version: t.version, parts: { list: 'Galaxy A54 charging port', details: 'Original part from a Samsung dealer' } },
+    })
+  ).body;
+  assert.equal(t.status, 'AWAITING_PARTS');
+  assert.equal(t.approval.kind, 'PARTS');
+  assert.equal(t.statusHistory.at(-1).reason, 'Parts needed: Galaxy A54 charging port. Please bring them to the shop.');
+  assert.deepEqual(t.actions.transitions.map((x) => x.to), ['UNREPAIRABLE'], 'only the customer moves it on');
+
+  const token = await trackToken(t);
+  let page = (await call('GET', `/track/${token}`)).body;
+  assert.equal(page.approval.kind, 'PARTS');
+  assert.equal(page.approval.title, 'Galaxy A54 charging port');
+  assert.equal((await call('POST', `/track/${token}/approval/approve`)).status, 400, 'not an approval');
+
+  page = (await call('POST', `/track/${token}/parts/provided`)).body;
+  assert.equal(page.ticket.status, 'DIAGNOSING');
+  assert.equal(page.approval.status, 'PROVIDED');
+  assert.equal((await call('POST', `/track/${token}/parts/provided`)).status, 400, 'only once');
+
+  // Same process again from diagnosis.
+  t = (await call('GET', `/tickets/${t.id}`, { token: techToken })).body;
+  assert.deepEqual(t.actions.transitions.map((x) => x.to), ['AWAITING_APPROVAL', 'AWAITING_PARTS', 'REPAIRING', 'UNREPAIRABLE']);
 });
 

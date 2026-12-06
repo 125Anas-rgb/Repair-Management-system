@@ -18,15 +18,22 @@ const {
   isAssignedTech,
 } = require('./workflow');
 const { visibleWhere, getTicket } = require('./tickets.service');
+const approvals = require('./approvals.service');
 
 const versionConflict = (current) =>
   new HttpError(409, 'VERSION_CONFLICT', 'Someone else changed this ticket. Reload to see the latest version.', {
     currentVersion: current,
   });
 
+/** The ticket, plus `assignmentStatus`: the current technician's answer (PENDING / ACCEPTED, or null). */
 async function findVisible(ctx, id) {
-  const ticket = await prisma.repairTicket.findFirst({ where: visibleWhere(ctx, { id }) });
+  const ticket = await prisma.repairTicket.findFirst({
+    where: visibleWhere(ctx, { id }),
+    include: { assignments: { where: { unassignedAt: null }, take: 1, select: { id: true, status: true } } },
+  });
   if (!ticket) throw notFound('Ticket not found.');
+  ticket.currentAssignment = ticket.assignments[0] || null;
+  ticket.assignmentStatus = ticket.currentAssignment?.status ?? null;
   return ticket;
 }
 
@@ -86,7 +93,21 @@ async function assignTechnician(ctx, id, { technicianId, version }, ip) {
     await bumpVersion(tx, ticket, version, { assignedTechnicianId: technicianId || null });
     await tx.assignment.updateMany({ where: { ticketId: id, unassignedAt: null }, data: { unassignedAt: new Date() } });
     if (technicianId) {
-      await tx.assignment.create({ data: { shopId: ctx.shopId, ticketId: id, technicianId, assignedById: ctx.id } });
+      // The technician accepts or declines the job. If nobody else in the shop could take it,
+      // there is no choice: it is accepted at once.
+      const others = await tx.shopMember.count({
+        where: { shopId: ctx.shopId, isActive: true, isTechnician: true, userId: { not: technicianId }, user: { isActive: true } },
+      });
+      await tx.assignment.create({
+        data: {
+          shopId: ctx.shopId,
+          ticketId: id,
+          technicianId,
+          assignedById: ctx.id,
+          status: others > 0 ? 'PENDING' : 'ACCEPTED',
+          respondedAt: others > 0 ? null : new Date(),
+        },
+      });
     }
     await audit(
       {
@@ -109,7 +130,7 @@ async function assignTechnician(ctx, id, { technicianId, version }, ip) {
  * Unrepairable (FR-88); it is shown to the customer on the tracking page (FR-29).
  * Ready for pickup → Completed means the device was handed over, so it also records the return (FR-89).
  */
-async function changeStatus(ctx, id, { to, message, version, testReport }, ip) {
+async function changeStatus(ctx, id, { to, message, version, testReport, approval, parts }, ip) {
   const ticket = await findVisible(ctx, id);
   const blocker = transitionBlocker(ctx, ticket, to);
   if (blocker) {
@@ -117,6 +138,14 @@ async function changeStatus(ctx, id, { to, message, version, testReport }, ip) {
     throw isPermission ? new HttpError(403, 'FORBIDDEN', blocker) : badRequest(blocker);
   }
   if (REASON_REQUIRED.includes(to) && !message) throw badRequest('Tell the customer why the device cannot be repaired.');
+
+  // Asking for approval: the technician must say exactly what the customer is asked to approve.
+  if (to === 'AWAITING_APPROVAL' && !approval?.title) {
+    throw badRequest('Say what the customer needs to approve, e.g. "Replace battery".');
+  }
+  if (to === 'AWAITING_PARTS' && !parts?.list) {
+    throw badRequest('Write which parts the customer must provide, e.g. "Battery for Galaxy S21".');
+  }
 
   // Leaving Quality check: the technician writes what was tested and found (FR-48).
   let report = null;
@@ -129,8 +158,20 @@ async function changeStatus(ctx, id, { to, message, version, testReport }, ip) {
   await prisma.$transaction(async (tx) => {
     const data = to === 'COMPLETED' ? { status: to, deviceReturnedAt: now, deviceReturnedById: ctx.id } : { status: to };
     await bumpVersion(tx, ticket, version, data);
+    let reason = message || null;
+    if (to === 'AWAITING_APPROVAL') {
+      await approvals.openRequest(tx, ctx, ticket, 'APPROVAL', approval);
+      reason = message || `Your approval is needed: ${approvals.requestLine({ kind: 'APPROVAL', ...approval })}`;
+    } else if (to === 'AWAITING_PARTS') {
+      const request = { title: parts.list, details: parts.details };
+      await approvals.openRequest(tx, ctx, ticket, 'PARTS', request);
+      reason = message || approvals.requestLine({ kind: 'PARTS', ...request });
+    } else if (ticket.status === 'AWAITING_APPROVAL' || ticket.status === 'AWAITING_PARTS') {
+      // Left the waiting status another way (e.g. Unrepairable): the request no longer applies.
+      await approvals.withdrawPending(tx, id);
+    }
     await tx.statusHistory.create({
-      data: { shopId: ctx.shopId, ticketId: id, fromStatus: ticket.status, toStatus: to, actorId: ctx.id, reason: message || null },
+      data: { shopId: ctx.shopId, ticketId: id, fromStatus: ticket.status, toStatus: to, actorId: ctx.id, reason },
     });
     if (report) {
       await tx.qualityCheck.create({
@@ -221,6 +262,7 @@ async function adminClose(ctx, id, { reason, version }, ip) {
 
   await prisma.$transaction(async (tx) => {
     await bumpVersion(tx, ticket, version, { status: 'CANCELLED', cancelReason: reason });
+    await approvals.withdrawPending(tx, id);
     await tx.statusHistory.create({
       data: { shopId: ctx.shopId, ticketId: id, fromStatus: ticket.status, toStatus: 'CANCELLED', actorId: ctx.id, reason },
     });
@@ -232,4 +274,37 @@ async function adminClose(ctx, id, { reason, version }, ip) {
   return getTicket(ctx, id);
 }
 
-module.exports = { listTechnicians, assignTechnician, changeStatus, addNote, recordReturn, adminClose };
+/**
+ * The assigned technician accepts or declines the job. Declining needs a reason and removes them
+ * from the ticket; front desk then assigns someone else. No answer is asked of a shop's only technician.
+ */
+async function respondToAssignment(ctx, id, { accept, reason, version }, ip) {
+  const ticket = await findVisible(ctx, id);
+  if (!ctx.roles.includes('TECHNICIAN') || ticket.assignedTechnicianId !== ctx.id) {
+    throw forbidden('Only the assigned technician can accept or decline this job.');
+  }
+  if (ticket.assignmentStatus !== 'PENDING') throw badRequest('You have already answered this job.');
+  if (!accept && !reason) throw badRequest('Tell the front desk why you cannot take this job.');
+
+  await prisma.$transaction(async (tx) => {
+    const now = new Date();
+    if (accept) {
+      await bumpVersion(tx, ticket, version);
+      await tx.assignment.update({ where: { id: ticket.currentAssignment.id }, data: { status: 'ACCEPTED', respondedAt: now } });
+    } else {
+      await bumpVersion(tx, ticket, version, { assignedTechnicianId: null });
+      await tx.assignment.update({
+        where: { id: ticket.currentAssignment.id },
+        data: { status: 'DECLINED', respondedAt: now, unassignedAt: now, declineReason: reason },
+      });
+    }
+    await audit(
+      { shopId: ctx.shopId, actorId: ctx.id, action: accept ? 'JOB_ACCEPTED' : 'JOB_DECLINED', entity: 'repair_ticket', entityId: id, details: { reason: reason || null }, ip },
+      tx,
+    );
+  });
+  // After declining, the technician can no longer see the ticket.
+  return accept ? getTicket(ctx, id) : { declined: true };
+}
+
+module.exports = { listTechnicians, assignTechnician, changeStatus, addNote, recordReturn, adminClose, respondToAssignment };

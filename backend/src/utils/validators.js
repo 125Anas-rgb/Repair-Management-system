@@ -48,4 +48,19 @@ const password = z
 
 const uuid = z.string().uuid('Invalid id.');
 
-module.exports = { z, fullName, phone, mobilePhone, optionalEmail, requiredEmail, password, uuid };
+/** Required free text with a friendly message, e.g. requiredText('reported issue', 5, 2000). */
+const requiredText = (label, min, max) =>
+  z
+    .string({ required_error: `Enter the ${label}.` })
+    .trim()
+    .min(min, min > 1 ? `The ${label} needs at least ${min} characters.` : `Enter the ${label}.`)
+    .max(max, `The ${label} is too long (max ${max} characters).`);
+
+/** Optional free text. Missing stays missing (no change); an empty string clears the field. */
+const optionalText = (label, max) =>
+  z
+    .union([z.literal(''), z.null(), z.string().trim().max(max, `The ${label} is too long (max ${max} characters).`)])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v || null));
+
+module.exports = { z, fullName, phone, mobilePhone, optionalEmail, requiredEmail, password, uuid, requiredText, optionalText };

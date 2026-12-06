@@ -34,7 +34,7 @@ const NOTE_KINDS = ['DIAGNOSIS', 'REPAIR', 'INTERNAL'];
 const CLOSED_STATUSES = ['COMPLETED', 'CANCELLED', 'UNREPAIRABLE'];
 
 // A ticket can be cancelled only before repair work starts (FR-15, FR-87).
-const CANCELLABLE_STATUSES = ['RECEIVED', 'DIAGNOSING', 'AWAITING_APPROVAL'];
+const CANCELLABLE_STATUSES = ['RECEIVED', 'DIAGNOSING', 'AWAITING_APPROVAL', 'AWAITING_PARTS'];
 
 // Intake photos (FR-11).
 const PHOTO_LIMITS = { perUpload: 5, perTicket: 10, maxBytes: 5 * 1024 * 1024 };

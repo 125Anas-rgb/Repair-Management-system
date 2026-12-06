@@ -60,6 +60,41 @@ enum NoteKind {
   INTERNAL
 }
 
+/// Customer approval of extra work or cost (FR-26, FR-29).
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  WITHDRAWN
+  /// Parts request: the customer confirmed they provided the parts.
+  PROVIDED
+}
+
+/// What the shop asks the customer for: approval of work and cost, or parts to bring in.
+enum CustomerRequestKind {
+  APPROVAL
+  PARTS
+}
+
+/// A technician accepts or declines each job assigned to them.
+enum AssignmentStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+/// Who answered a request. New answers always come from the customer (tracking page);
+/// STAFF remains for answers recorded before that rule.
+enum ApprovalDecider {
+  CUSTOMER
+  STAFF
+}
+
+enum MessageSender {
+  CUSTOMER
+  STAFF
+}
+
 /// Overall outcome of a quality-check test report (FR-48).
 enum QcResult {
   PASSED
@@ -97,6 +132,9 @@ model User {
   statusChanges        StatusHistory[]
   notes                TicketNote[]
   qualityChecks        QualityCheck[]
+  approvalsRequested   ApprovalRequest[] @relation("ApprovalRequestedBy")
+  approvalsDecided     ApprovalRequest[] @relation("ApprovalDecidedBy")
+  approvalMessages     ApprovalMessage[]
   guestTokensCreated   GuestToken[]
   auditLogs            AuditLog[]
 
@@ -137,6 +175,8 @@ model Shop {
   guestTokens   GuestToken[]
   auditLogs     AuditLog[]
   qualityChecks QualityCheck[]
+  approvals     ApprovalRequest[]
+  approvalMessages ApprovalMessage[]
 
   @@unique([normalizedName, normalizedCity])
   @@map("shops")
@@ -250,6 +290,7 @@ model RepairTicket {
   notes         TicketNote[]
   guestTokens   GuestToken[]
   qualityChecks QualityCheck[]
+  approvals     ApprovalRequest[]
 
   @@index([shopId, status])
   @@index([shopId, createdAt])
@@ -282,6 +323,10 @@ model Assignment {
   assignedById String    @map("assigned_by") @db.Uuid
   assignedAt   DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(6)
   unassignedAt DateTime? @map("unassigned_at") @db.Timestamptz(6)
+  /// PENDING until the technician accepts or declines; ACCEPTED at once when they are the shop's only technician.
+  status        AssignmentStatus @default(ACCEPTED)
+  respondedAt   DateTime?        @map("responded_at") @db.Timestamptz(6)
+  declineReason String?          @map("decline_reason") @db.VarChar(500)
 
   shop       Shop         @relation(fields: [shopId], references: [id])
   ticket     RepairTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
@@ -297,14 +342,15 @@ model StatusHistory {
   ticketId        String        @map("ticket_id") @db.Uuid
   fromStatus      TicketStatus? @map("from_status")
   toStatus        TicketStatus  @map("to_status")
-  actorId         String        @map("actor_id") @db.Uuid
+  /// Staff member who made the change; empty when the customer did (approve or decline on the tracking page).
+  actorId         String?       @map("actor_id") @db.Uuid
   reason          String?       @db.VarChar(500)
   customerVisible Boolean       @default(true) @map("customer_visible")
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
   shop   Shop         @relation(fields: [shopId], references: [id])
   ticket RepairTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  actor  User         @relation(fields: [actorId], references: [id])
+  actor  User?        @relation(fields: [actorId], references: [id])
 
   @@index([ticketId, createdAt])
   @@map("status_history")
@@ -351,6 +397,55 @@ model QualityCheck {
 
   @@index([ticketId, createdAt])
   @@map("quality_checks")
+}
+
+/// What the technician asks the customer to approve (e.g. "Replace battery", Rs 6,500).
+/// The customer approves, declines or sends a message from the tracking page; staff can also
+/// record the answer after a phone call. Only one request per ticket is PENDING at a time.
+model ApprovalRequest {
+  id            String           @id @default(uuid()) @db.Uuid
+  shopId        String           @map("shop_id") @db.Uuid
+  ticketId      String           @map("ticket_id") @db.Uuid
+  requestedById String           @map("requested_by") @db.Uuid
+  kind          CustomerRequestKind @default(APPROVAL)
+  /// Approval: what to approve ("Replace battery"). Parts: the parts the customer must provide.
+  title         String           @db.VarChar(150)
+  details       String?          @db.VarChar(1000)
+  /// Estimated cost in whole rupees.
+  estimatedCost Int?             @map("estimated_cost")
+  status        ApprovalStatus   @default(PENDING)
+  decidedBy     ApprovalDecider? @map("decided_by")
+  decidedById   String?          @map("decided_by_id") @db.Uuid
+  decisionNote  String?          @map("decision_note") @db.VarChar(500)
+  decidedAt     DateTime?        @map("decided_at") @db.Timestamptz(6)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  shop        Shop              @relation(fields: [shopId], references: [id])
+  ticket      RepairTicket      @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  requestedBy User              @relation("ApprovalRequestedBy", fields: [requestedById], references: [id])
+  decider     User?             @relation("ApprovalDecidedBy", fields: [decidedById], references: [id])
+  messages    ApprovalMessage[]
+
+  @@index([ticketId, createdAt])
+  @@map("approval_requests")
+}
+
+/// The short conversation under an approval request, between the customer and the shop.
+model ApprovalMessage {
+  id        String        @id @default(uuid()) @db.Uuid
+  shopId    String        @map("shop_id") @db.Uuid
+  requestId String        @map("request_id") @db.Uuid
+  sender    MessageSender
+  staffId   String?       @map("staff_id") @db.Uuid
+  body      String        @db.VarChar(1000)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  shop    Shop            @relation(fields: [shopId], references: [id])
+  request ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  staff   User?           @relation(fields: [staffId], references: [id])
+
+  @@index([requestId, createdAt])
+  @@map("approval_messages")
 }
 
 model GuestToken {

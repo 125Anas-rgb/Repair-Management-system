@@ -50,9 +50,12 @@ export const STEP = {
   DIAGNOSING: { label: 'Start diagnosis', hint: 'You are checking what is wrong with the device.' },
   AWAITING_APPROVAL: {
     label: 'Ask customer to approve',
-    hint: 'Tell the customer what the repair needs and costs, e.g. "Screen replacement: Rs 8,500".',
+    hint: 'Say exactly what the customer is asked to approve. They can approve, decline, message or call from their tracking page.',
   },
-  AWAITING_PARTS: { label: 'Waiting for parts', hint: 'The repair waits until a part arrives. You can say which part.' },
+  AWAITING_PARTS: {
+    label: 'Ask customer for parts',
+    hint: 'List the parts the customer must provide. When they confirm on their tracking page, the ticket returns to Diagnosing.',
+  },
   REPAIRING: { label: 'Start repair', hint: 'From Awaiting approval: the customer has agreed to the repair.' },
   QUALITY_CHECK: { label: 'Send to quality check', hint: 'The repair is done and is being tested.' },
   READY_FOR_PICKUP: { label: 'Ready for pickup', hint: 'The customer can come and collect the device.' },
@@ -80,6 +83,17 @@ export const STEP_AFTER_TEST = {
 };
 
 export const stepInfo = (from, to) => (from === 'QUALITY_CHECK' && STEP_AFTER_TEST[to]) || STEP[to];
+
+export const APPROVAL_STATUS = {
+  PENDING: { label: 'Waiting for the customer', tone: 'amber' },
+  APPROVED: { label: 'Approved', tone: 'green' },
+  DECLINED: { label: 'Declined', tone: 'red' },
+  WITHDRAWN: { label: 'Withdrawn', tone: 'slate' },
+  PROVIDED: { label: 'Provided', tone: 'green' },
+};
+
+/** 6500 → "Rs 6,500" */
+export const formatRs = (n) => (n == null ? '' : `Rs ${Number(n).toLocaleString('en-PK')}`);
 
 export const NOTE_KIND = {
   DIAGNOSIS: { label: 'Diagnosis', tone: 'amber', hint: 'What is wrong and what work is needed' },

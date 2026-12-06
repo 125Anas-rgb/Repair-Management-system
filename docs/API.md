@@ -106,6 +106,8 @@ Every change sends the ticket `version` it loaded; a 409 `VERSION_CONFLICT` mean
 | POST | `/tickets/:id/assign` | Front desk | `{ technicianId \| null, version }` | Ticket; assignment history kept. Removing the technician is only allowed while Received |
 | POST | `/tickets/:id/status` | See rules below | `{ to, message?, version, testReport? }` | Ticket. `message` is shown to the customer; required for Unrepairable. Leaving Quality check needs `testReport`: the technician's own text (what was tested and found) |
 | POST | `/tickets/:id/notes` | All staff who can see the ticket | `{ kind: DIAGNOSIS \| REPAIR \| INTERNAL, body, timeSpentMinutes?, partsRequired? }` | 201. Diagnosis and repair notes: assigned technician or admin only. Notes are never shown to customers |
+| POST | `/tickets/:id/assignment/respond` | Assigned technician | `{ accept, reason?, version }` | Accept or decline the job; declining needs a reason and removes the technician, front desk reassigns |
+| POST | `/tickets/:id/approval/messages` | Front desk, assigned technician | `{ body }` | Reply in the customer's approval conversation (only while the request is open) |
 | POST | `/tickets/:id/admin-close` | Shop admin | `{ reason, version }` | Closes a ticket that has a problem, from any open status. Ends as Cancelled; the reason is shown to the customer |
 | POST | `/tickets/:id/return` | Front desk | `{ version }` | Records that a Cancelled or Unrepairable device was handed back |
 
@@ -117,8 +119,8 @@ Every change sends the ticket `version` it loaded; a 409 `VERSION_CONFLICT` mean
 | --- | --- |
 | Received | Diagnosing |
 | Diagnosing | Awaiting approval, Awaiting parts, Repairing, Unrepairable |
-| Awaiting approval | Repairing, Awaiting parts |
-| Awaiting parts | Repairing, Unrepairable |
+| Awaiting approval | Only the customer answers (tracking page): approve → Repairing, decline → Cancelled |
+| Awaiting parts | The customer confirms the parts are provided (tracking page) → Diagnosing; the technician can mark Unrepairable |
 | Repairing | Quality check, Ready for pickup, Awaiting parts, Unrepairable |
 | Quality check | Ready for pickup (test passed); Repairing, Diagnosing or Unrepairable (test failed). Needs the technician's test report |
 | Ready for pickup | Completed (also records the device return) |
@@ -127,6 +129,10 @@ Every change sends the ticket `version` it loaded; a 409 `VERSION_CONFLICT` mean
 - From Awaiting approval, **front desk** may also record the customer's answer.
 - **Completed** (handing the device over) is done by front desk.
 - **Test report (leaving Quality check):** the technician writes what was tested and found. Ready for pickup saves it as Passed; back to Repairing or Diagnosing, or Unrepairable, saves it as Failed. Reports are saved in `quality_checks`, shown on the ticket as `qualityChecks`, and never shown to the customer.
+- **Awaiting approval** needs `approval: { title, details?, estimatedCost? }`: exactly what the customer is asked to approve. Only the customer answers, on the tracking page.
+- **Awaiting parts** needs `parts: { list, details? }`: the parts the customer must provide. When the customer confirms, the ticket goes back to Diagnosing.
+- The ticket shows `approval`: the latest request to the customer (`kind` APPROVAL or PARTS) with its conversation. Cancelling or another step withdraws an open request.
+- **Accepting jobs:** after assignment the technician accepts or declines (`assignmentStatus` PENDING → ACCEPTED). Repair steps need ACCEPTED. A shop's only technician is accepted at once.
 - **Cancelled** has its own endpoint (`/cancel`), allowed while Received, Diagnosing or Awaiting approval.
 
 ## Customer tracking (public)
@@ -135,7 +141,16 @@ Every change sends the ticket `version` it loaded; a 409 `VERSION_CONFLICT` mean
 | --- | --- | --- | --- |
 | GET | `/track/:token` | Anyone with the link (no sign-in; 120 requests per 15 minutes per address) | `{ shop, ticket, timeline, linkExpiresAt }` |
 
-Shows the shop's contact details, the device (no serial/IMEI), the problem the customer reported, the status and the status timeline with messages. Never shows notes, staff names, the customer's phone or email, photos or other tickets. A wrong, replaced or expired link answers 404 `TRACKING_LINK_INVALID`.
+Shows the shop's contact details, the device (no serial/IMEI), the problem the customer reported, the status and the status timeline with messages. Never shows notes, staff names, the customer's phone or email, photos or other tickets. A wrong, replaced or expired link answers 404 `TRACKING_LINK_INVALID`. The answer also has `approval`: the latest approval request and its conversation (messages from `YOU` or `SHOP`, no staff names).
+
+| Method | Path | Body | Does |
+| --- | --- | --- | --- |
+| POST | `/track/:token/approval/approve` | | The customer approves: the ticket moves to Repairing |
+| POST | `/track/:token/approval/decline` | `{ reason? }` | The customer declines: the ticket is Cancelled and the device is ready to collect |
+| POST | `/track/:token/parts/provided` | | The customer confirms they provided the requested parts: the ticket goes back to Diagnosing |
+| POST | `/track/:token/approval/messages` | `{ body }` | The customer writes to the shop about the request (max 30 per request) |
+
+These three are limited to 30 requests per 15 minutes per address, and only work while the ticket is Awaiting approval (or Awaiting parts, for parts and messages).
 
 ## Coming next
 

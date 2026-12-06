@@ -1,6 +1,6 @@
 const express = require('express');
 const multer = require('multer');
-const { z, fullName, mobilePhone, optionalEmail, uuid } = require('../../utils/validators');
+const { z, fullName, mobilePhone, optionalEmail, uuid, requiredText, optionalText } = require('../../utils/validators');
 const {
   TICKET_STATUSES,
   TICKET_PRIORITIES,
@@ -14,6 +14,7 @@ const { asyncHandler } = require('../../utils/http');
 const service = require('./tickets.service');
 const photos = require('./photos.service');
 const workflow = require('./workflow.service');
+const approvals = require('./approvals.service');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -30,20 +31,6 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: PHOTO_LIMITS.maxBytes, files: PHOTO_LIMITS.perUpload },
 });
-
-const requiredText = (label, min, max) =>
-  z
-    .string({ required_error: `Enter the ${label}.` })
-    .trim()
-    .min(min, min > 1 ? `The ${label} needs at least ${min} characters.` : `Enter the ${label}.`)
-    .max(max, `The ${label} is too long (max ${max} characters).`);
-
-// Missing stays missing (no change); an empty string clears the field.
-const optionalText = (label, max) =>
-  z
-    .union([z.literal(''), z.null(), z.string().trim().max(max, `The ${label} is too long (max ${max} characters).`)])
-    .optional()
-    .transform((v) => (v === undefined ? undefined : v || null));
 
 const category = z.enum(DEVICE_CATEGORIES, { errorMap: () => ({ message: 'Choose a device type.' }) });
 const priority = z.enum(TICKET_PRIORITIES, { errorMap: () => ({ message: 'Choose a priority.' }) });
@@ -91,10 +78,37 @@ const assignSchema = z.object({
   version,
 });
 
+const approvalSchema = z.object({
+  title: requiredText('what needs approval', 3, 150),
+  details: optionalText('details', 1000),
+  estimatedCost: z
+    .number({ invalid_type_error: 'Cost must be a number.' })
+    .int('Cost must be whole rupees.')
+    .min(0, 'Cost cannot be negative.')
+    .max(10_000_000, 'Cost looks too high.')
+    .nullable()
+    .optional(),
+});
+
+const partsSchema = z.object({
+  list: requiredText('parts list', 2, 150),
+  details: optionalText('details', 1000),
+});
+
+const respondSchema = z.object({
+  accept: z.boolean({ required_error: 'Choose accept or decline.' }),
+  reason: optionalText('reason', 500),
+  version,
+});
+
+const approvalMessageSchema = z.object({ body: requiredText('message', 1, 1000) });
+
 const statusSchema = z.object({
   to: z.enum(TICKET_STATUSES, { errorMap: () => ({ message: 'Choose the next status.' }) }),
   message: optionalText('message for the customer', 500),
   testReport: optionalText('test report', 1000),
+  approval: approvalSchema.optional(),
+  parts: partsSchema.optional(),
   version,
 });
 
@@ -255,6 +269,16 @@ router.post(
 );
 
 router.post(
+  '/:id/assignment/respond',
+  staff,
+  validate(idParams, 'params'),
+  validate(respondSchema),
+  asyncHandler(async (req, res) => {
+    res.json(await workflow.respondToAssignment(req.user, req.params.id, req.body, req.ip));
+  }),
+);
+
+router.post(
   '/:id/status',
   staff,
   validate(idParams, 'params'),
@@ -271,6 +295,16 @@ router.post(
   validate(noteSchema),
   asyncHandler(async (req, res) => {
     res.status(201).json(await workflow.addNote(req.user, req.params.id, req.body, req.ip));
+  }),
+);
+
+router.post(
+  '/:id/approval/messages',
+  staff,
+  validate(idParams, 'params'),
+  validate(approvalMessageSchema),
+  asyncHandler(async (req, res) => {
+    res.status(201).json(await approvals.staffMessage(req.user, req.params.id, req.body.body, req.ip));
   }),
 );
 

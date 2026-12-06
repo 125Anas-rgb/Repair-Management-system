@@ -7,7 +7,7 @@ import { formatPhone } from '../lib/phone';
 import { DEVICE, PRIORITY, STATUS, formatDate, formatDateTime } from '../lib/tickets';
 import { Alert, Button, Card, Field, Modal } from '../components/ui';
 import { AuthImage, ChoicePills, PriorityBadge, StatusBadge, TextArea } from '../components/TicketBits';
-import { NextStepCard, NotesCard, QualityChecksCard, TechnicianCard } from '../components/TicketWork';
+import { ApprovalCard, NextStepCard, NotesCard, QualityChecksCard, TechnicianCard } from '../components/TicketWork';
 
 /**
  * One ticket: intake details, photos, repair progress, technician, notes and history
@@ -112,6 +112,8 @@ export default function TicketDetailPage() {
         <div className="space-y-6 lg:col-span-2">
           <NextStepCard ticket={ticket} onDone={done} />
 
+          <ApprovalCard ticket={ticket} onDone={done} />
+
           <Card title="Device and problem">
             <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
               <Item label="Device" value={`${DEVICE[ticket.deviceCategory]}: ${ticket.brand} ${ticket.model}`} />
@@ -163,7 +165,7 @@ export default function TicketDetailPage() {
                   <p className="text-sm font-medium">{STATUS[h.toStatus]?.label}</p>
                   {h.reason && <p className="text-sm text-slate-600">{h.reason}</p>}
                   <p className="text-xs text-slate-500">
-                    {formatDateTime(h.createdAt)} · {h.actor?.fullName}
+                    {formatDateTime(h.createdAt)} · {h.actor?.fullName || 'Customer (tracking page)'}
                   </p>
                 </li>
               ))}

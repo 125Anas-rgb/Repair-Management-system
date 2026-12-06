@@ -7,6 +7,7 @@ const { audit } = require('../../utils/audit');
 const { newTicketRef, sha256 } = require('../../utils/ids');
 const { CLOSED_STATUSES, CANCELLABLE_STATUSES, TRACKING_LINK_DAYS } = require('../../config/constants');
 const { allowedActions } = require('./workflow');
+const approvals = require('./approvals.service');
 
 /** Counter staff (admin, front desk) see all tickets; a technician-only user sees tickets assigned to them. */
 const seesAllTickets = (ctx) => ctx.roles.includes('SHOP_ADMIN') || ctx.roles.includes('FRONT_DESK');
@@ -30,6 +31,9 @@ const toListItem = (t) => ({
   customer: { id: t.customer.id, fullName: t.customer.fullName, phone: t.customer.phone },
   assignedTechnician: t.assignedTechnician,
   photoCount: t._count?.photos ?? 0,
+  assignmentStatus: t.assignments?.[0]?.status ?? null,
+  // The customer wrote in the approval conversation and nobody has replied yet.
+  customerWaiting: t.approvals?.[0]?.messages?.[0]?.sender === 'CUSTOMER',
   createdAt: t.createdAt,
   updatedAt: t.updatedAt,
 });
@@ -169,7 +173,17 @@ async function listTickets(ctx, { q, status, priority, technician, page = 1, pag
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * pageSize,
       take: pageSize,
-      include: { customer: true, assignedTechnician: person, _count: { select: { photos: true } } },
+      include: {
+        customer: true,
+        assignedTechnician: person,
+        _count: { select: { photos: true } },
+        assignments: { where: { unassignedAt: null }, take: 1, select: { status: true } },
+        approvals: {
+          where: { status: 'PENDING' },
+          take: 1,
+          select: { messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { sender: true } } },
+        },
+      },
     }),
     prisma.repairTicket.count({ where }),
   ]);
@@ -190,10 +204,17 @@ async function loadTicket(db, ctx, id) {
       notes: { orderBy: { createdAt: 'desc' }, include: { author: person } },
       assignments: { orderBy: { assignedAt: 'asc' }, include: { technician: person, assignedBy: person } },
       qualityChecks: { orderBy: { createdAt: 'desc' }, include: { testedBy: person } },
+      approvals: {
+        orderBy: { createdAt: 'desc' },
+        include: { requestedBy: person, decider: person, messages: { orderBy: { createdAt: 'asc' }, include: { staff: person } } },
+      },
       guestTokens: { where: { revokedAt: null, expiresAt: { gt: new Date() } }, select: { expiresAt: true, createdAt: true } },
     },
   });
   if (!t) throw notFound('Ticket not found.');
+  const current = t.assignments.find((a) => !a.unassignedAt) || null;
+  const assignmentStatus = t.assignedTechnicianId ? (current?.status ?? 'ACCEPTED') : null;
+  const lastAssignment = t.assignments.at(-1);
   return {
     ...toListItem({ ...t, _count: { photos: t.photos.length } }),
     serialImei: t.serialImei,
@@ -208,7 +229,13 @@ async function loadTicket(db, ctx, id) {
     deviceReturnedBy: t.deviceReturnedBy,
     isClosed: CLOSED_STATUSES.includes(t.status),
     canCancel: CANCELLABLE_STATUSES.includes(t.status),
-    actions: allowedActions(ctx, t),
+    actions: allowedActions(ctx, { ...t, assignmentStatus }),
+    assignmentStatus,
+    // The last technician who declined, while nobody has taken the job yet.
+    lastDecline:
+      !t.assignedTechnicianId && lastAssignment?.status === 'DECLINED'
+        ? { technician: lastAssignment.technician, reason: lastAssignment.declineReason, at: lastAssignment.respondedAt }
+        : null,
     photos: t.photos.map((p) => ({
       id: p.id,
       originalName: p.originalName,
@@ -234,6 +261,17 @@ async function loadTicket(db, ctx, id) {
       author: n.author,
       createdAt: n.createdAt,
     })),
+    // Latest approval request with its conversation; earlier ones are listed briefly.
+    approval: approvals.staffView(t.approvals[0]),
+    earlierApprovals: t.approvals.slice(1).map((a) => ({
+      id: a.id,
+      title: a.title,
+      estimatedCost: a.estimatedCost,
+      status: a.status,
+      decidedBy: a.decidedBy,
+      decidedAt: a.decidedAt,
+      createdAt: a.createdAt,
+    })),
     qualityChecks: t.qualityChecks.map((q) => ({
       id: q.id,
       result: q.result,
@@ -248,6 +286,9 @@ async function loadTicket(db, ctx, id) {
       assignedBy: a.assignedBy,
       assignedAt: a.assignedAt,
       unassignedAt: a.unassignedAt,
+      status: a.status,
+      declineReason: a.declineReason,
+      respondedAt: a.respondedAt,
     })),
     trackingLink: t.guestTokens[0] ? { active: true, expiresAt: t.guestTokens[0].expiresAt } : { active: false },
   };
@@ -317,6 +358,9 @@ async function cancelTicket(ctx, id, { reason, version }, ip) {
       data: { status: 'CANCELLED', cancelReason: reason, version: { increment: 1 } },
     });
     if (result.count !== 1) throw versionConflict(before.version);
+    // Cancelling while waiting for approval: the customer said no (by phone or at the counter).
+    // Only the customer answers a request on the tracking page; cancelling withdraws it.
+    await approvals.withdrawPending(tx, id);
     await tx.statusHistory.create({
       data: { shopId: ctx.shopId, ticketId: id, fromStatus: before.status, toStatus: 'CANCELLED', actorId: ctx.id, reason },
     });

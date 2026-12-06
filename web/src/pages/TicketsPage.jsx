@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { api, readError } from '../lib/api';
 import { hasRole } from '../lib/labels';
@@ -25,6 +25,7 @@ export default function TicketsPage() {
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const notice = useLocation().state?.notice; // e.g. after declining a job
 
   // Wait until typing pauses before searching.
   useEffect(() => {
@@ -136,6 +137,7 @@ export default function TicketsPage() {
         )}
       </div>
 
+      {notice && <Alert kind="success">{notice}</Alert>}
       <Alert>{error}</Alert>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -190,9 +192,17 @@ export default function TicketsPage() {
                 </td>
                 <td className="whitespace-nowrap px-4 py-3">
                   <StatusBadge status={t.status} />
+                  {t.customerWaiting && (
+                    <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Customer replied</span>
+                  )}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3">
                   {t.assignedTechnician?.fullName || <span className="text-slate-400">Not assigned</span>}
+                  {t.assignmentStatus === 'PENDING' && (
+                    <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                      {canBook ? 'Not accepted yet' : 'New job'}
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <PriorityBadge priority={t.priority} />

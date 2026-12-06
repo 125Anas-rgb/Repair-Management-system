@@ -12,8 +12,11 @@ const { CLOSED_STATUSES, CANCELLABLE_STATUSES } = require('../../config/constant
 const TRANSITIONS = {
   RECEIVED: ['DIAGNOSING'],
   DIAGNOSING: ['AWAITING_APPROVAL', 'AWAITING_PARTS', 'REPAIRING', 'UNREPAIRABLE'],
-  AWAITING_APPROVAL: ['REPAIRING', 'AWAITING_PARTS'],
-  AWAITING_PARTS: ['REPAIRING', 'UNREPAIRABLE'],
+  // Only the customer answers an approval request (tracking page): approved → Repairing,
+  // declined → Cancelled. Staff cannot move the ticket on for them.
+  AWAITING_APPROVAL: [],
+  // The customer confirms on the tracking page that they provided the parts → Diagnosing.
+  AWAITING_PARTS: ['UNREPAIRABLE'],
   REPAIRING: ['QUALITY_CHECK', 'READY_FOR_PICKUP', 'AWAITING_PARTS', 'UNREPAIRABLE'],
   // After testing: passed → Ready for pickup; failed → back to Repairing or Diagnosing, or Unrepairable.
   QUALITY_CHECK: ['READY_FOR_PICKUP', 'REPAIRING', 'DIAGNOSING', 'UNREPAIRABLE'],
@@ -25,6 +28,9 @@ const TRANSITIONS = {
 
 // Moving to these needs a message the customer will see (FR-88: why it cannot be repaired).
 const REASON_REQUIRED = ['UNREPAIRABLE'];
+
+// Steps that ask the customer for something, with what the technician must fill in.
+const CUSTOMER_REQUEST_STEPS = { AWAITING_APPROVAL: 'APPROVAL', AWAITING_PARTS: 'PARTS' };
 
 // Leaving Quality check needs a test report (FR-48).
 const TEST_REPORT_FROM = ['QUALITY_CHECK'];
@@ -46,11 +52,9 @@ const isAssignedTech = (ctx, ticket) => ctx.roles.includes('TECHNICIAN') && tick
 
 /**
  * May this user move this ticket to `to`? Returns null when allowed, or the reason it is not.
+ * `ticket.assignmentStatus` is the current technician's answer: PENDING, ACCEPTED (or null if none).
  * - Handing the device over (Ready for pickup → Completed) is front desk work.
- * - The customer's answer to an estimate (from Awaiting approval) can be recorded by front desk
- *   or the assigned technician.
- * - Every other step is repair work for the assigned technician (FR-31, FR-88).
- * - Repair work needs a technician assigned first.
+ * - Every other step is repair work for the assigned technician, after accepting the job (FR-31, FR-88).
  */
 function transitionBlocker(ctx, ticket, to) {
   const allowed = TRANSITIONS[ticket.status] || [];
@@ -60,9 +64,9 @@ function transitionBlocker(ctx, ticket, to) {
     return isFrontDesk(ctx) ? null : 'Only the front desk can hand a device back to the customer.';
   }
   if (!ticket.assignedTechnicianId) return 'Assign a technician before starting repair work.';
-  if (ticket.status === 'AWAITING_APPROVAL' && isFrontDesk(ctx)) return null;
-  if (isAssignedTech(ctx, ticket)) return null;
-  return 'Only the assigned technician can update repair progress.';
+  if (!isAssignedTech(ctx, ticket)) return 'Only the assigned technician can update repair progress.';
+  if (ticket.assignmentStatus === 'PENDING') return 'Only the assigned technician can work on it after accepting the job.';
+  return null;
 }
 
 /** What this user can do with this ticket now; the web and mobile apps show buttons from it. */
@@ -74,6 +78,8 @@ function allowedActions(ctx, ticket) {
       to,
       reasonRequired: REASON_REQUIRED.includes(to),
       testReportRequired: TEST_REPORT_FROM.includes(ticket.status),
+      approvalRequired: to === 'AWAITING_APPROVAL',
+      partsRequired: to === 'AWAITING_PARTS',
     }));
   const desk = isFrontDesk(ctx);
   return {
@@ -86,6 +92,10 @@ function allowedActions(ctx, ticket) {
     canAddNotes: desk || isAssignedTech(ctx, ticket),
     canWriteWorkNotes: isAssignedTech(ctx, ticket),
     canManagePhotos: desk,
+    // The assigned technician has not yet accepted or declined the job.
+    canRespondToAssignment: isAssignedTech(ctx, ticket) && ticket.assignmentStatus === 'PENDING',
+    // Reply in the customer's approval conversation.
+    canMessageCustomer: desk || isAssignedTech(ctx, ticket),
     canManageTracking: desk,
     // The admin's one ticket action: close a ticket that has a problem (ends as Cancelled).
     canAdminClose: isAdmin(ctx) && !closed,
@@ -97,6 +107,7 @@ module.exports = {
   REASON_REQUIRED,
   RETURNABLE_STATUSES,
   TEST_REPORT_FROM,
+  CUSTOMER_REQUEST_STEPS,
   transitionBlocker,
   allowedActions,
   isFrontDesk,

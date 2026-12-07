@@ -58,7 +58,7 @@ same phone, email, registration number, or same name in the same city (ignoring 
 
 | Method | Path | Who | Body / query | Returns |
 | --- | --- | --- | --- | --- |
-| GET | `/staff?role=TECHNICIAN&status=active` | Shop admin, Front desk | `role`: SHOP_ADMIN, FRONT_DESK, TECHNICIAN · `status`: active, inactive, all | List of staff, each with `roles` and `isAdmin` |
+| GET | `/staff?role=TECHNICIAN&status=active` | Shop admin, Front desk | `role`: FRONT_DESK (front desk only), TECHNICIAN (technician only), BOTH, SHOP_ADMIN · `status`: active, inactive, all | List of staff, each with `roles` and `isAdmin` |
 | POST | `/staff` | Shop admin | `{ fullName, phone, email?, roles, password }` — `roles`: `["FRONT_DESK"]`, `["TECHNICIAN"]` or both | 201 + staff member (`mustChangePassword: true`) |
 | PATCH | `/staff/:memberId` | Shop admin | any of `{ fullName, phone, email, roles, isActive }` | Updated staff member |
 | POST | `/staff/:memberId/reset-password` | Shop admin | `{ newPassword }` | Message; member must change it at next sign-in |
@@ -129,7 +129,7 @@ Every change sends the ticket `version` it loaded; a 409 `VERSION_CONFLICT` mean
 - From Awaiting approval, **front desk** may also record the customer's answer.
 - **Completed** (handing the device over) is done by front desk.
 - **Test report (leaving Quality check):** the technician writes what was tested and found. Ready for pickup saves it as Passed; back to Repairing or Diagnosing, or Unrepairable, saves it as Failed. Reports are saved in `quality_checks`, shown on the ticket as `qualityChecks`, and never shown to the customer.
-- **Awaiting approval** needs `approval: { title, details?, estimatedCost? }`: exactly what the customer is asked to approve. Only the customer answers, on the tracking page.
+- **Awaiting approval** needs `approval: { title, details?, estimatedCost }` (`estimatedCost` is required, whole rupees, 0 allowed): exactly what the customer is asked to approve. Only the customer answers, on the tracking page.
 - **Awaiting parts** needs `parts: { list, details? }`: the parts the customer must provide. When the customer confirms, the ticket goes back to Diagnosing.
 - The ticket shows `approval`: the latest request to the customer (`kind` APPROVAL or PARTS) with its conversation. Cancelling or another step withdraws an open request.
 - **Accepting jobs:** after assignment the technician accepts or declines (`assignmentStatus` PENDING → ACCEPTED). Repair steps need ACCEPTED. A shop's only technician is accepted at once.
@@ -157,3 +157,10 @@ These three are limited to 30 requests per 15 minutes per address, and only work
 | Milestone | Endpoints |
 | --- | --- |
 | 50% | Mobile app ticket screens (same endpoints) |
+
+## Changes on 7 Dec 2026
+
+- **Device types:** `TELEVISION`, `AUDIO`, `CAMERA` and `PRINTER` are accepted (migration `20261207200000_more_device_types`).
+- **Editing a ticket** (`PATCH /tickets/:id`) works only while the ticket is **Received**. Once the technician starts diagnosis, the server answers 400 and `actions.canEdit` is false; add a note instead.
+- **Approval requests** must include `estimatedCost` (0 allowed).
+- **Staff filter** `role` groups do not overlap: FRONT_DESK = front desk only, TECHNICIAN = technician only, BOTH = both.

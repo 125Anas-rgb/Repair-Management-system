@@ -18,7 +18,7 @@ const workRoles = z
   .transform((r) => [...new Set(r)]);
 
 const listQuery = z.object({
-  role: z.enum(SHOP_ROLES).optional(),
+  role: z.enum([...SHOP_ROLES, 'BOTH']).optional(),
   status: z.enum(['active', 'inactive', 'all']).optional(),
 });
 

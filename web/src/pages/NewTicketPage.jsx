@@ -127,7 +127,7 @@ export default function NewTicketPage() {
       <Link to="/tickets" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">
         <span aria-hidden="true">←</span> Tickets
       </Link>
-      <PageHeader title="New repair ticket" description="Book a device in at the counter. The customer gets a reference and a QR code to track the repair." />
+      <PageHeader title="New repair ticket" description="Book a device in at the counter." />
 
       <form onSubmit={onSubmit} noValidate className="space-y-6">
         <Alert>{error?.message}</Alert>

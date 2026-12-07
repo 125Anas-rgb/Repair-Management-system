@@ -58,7 +58,7 @@ export default function ShopSettingsPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <BackToDashboard />
-      <PageHeader title="Shop settings" description="These details appear on tickets and on the customer tracking page." />
+      <PageHeader title="Shop settings"/>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Info label="Shop ID" value={shop.shopCode} />
@@ -106,17 +106,13 @@ export default function ShopSettingsPage() {
         </Card>
       </form>
 
-      <Card
-        className="mt-6"
-        title="Shop admin"
-        description="Each shop has exactly one admin. Only the admin manages staff and shop settings."
-      >
+      <Card className="mt-6" title="Shop admin">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="font-medium">{user?.fullName} (you)</p>
-            <p className="text-sm text-slate-500">Hand the admin role to another staff member, for example when the shop changes owner.</p>
+            <p className="text-sm text-slate-500">Hand the admin role to another staff member</p>
           </div>
-          <Button variant="secondary" onClick={() => setChangingAdmin(true)}>
+          <Button onClick={() => setChangingAdmin(true)}>
             Change shop admin
           </Button>
         </div>
@@ -203,7 +199,7 @@ function ChangeAdminModal({ onClose }) {
                   form.after === c.value
                     ? c.value === 'LEAVE'
                       ? 'border-red-500 bg-red-50 ring-1 ring-red-500'
-                      : 'border-brand-600 bg-brand-50/60 ring-1 ring-brand-600'
+                      : 'border-brand-600 bg-white ring-1 ring-brand-600'
                     : 'border-slate-300 hover:bg-slate-50'
                 }`}
               >

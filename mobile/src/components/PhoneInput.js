@@ -45,10 +45,12 @@ export default function PhoneInput({ label, value, onChangeText, error, kind = '
     onChangeText(buildPhone(country, next));
   };
 
-  const shownError = error || (touched && check.state !== 'valid' && check.state !== 'empty' ? check.message : null);
+  // Only three states under the field: empty (nothing), valid, invalid. A server error (e.g. already used) wins.
+  // "Invalid" shows once the user has left the field, so it does not flash while they are still typing.
+  const shownError = error || (touched && check.state !== 'valid' && check.state !== 'empty' ? 'Invalid number' : null);
 
   return (
-    <View>
+    <View style={{ marginBottom: 10 }}>
       <Text style={styles.label}>{label}</Text>
       <View style={[styles.box, shownError && { borderColor: colors.danger }]}>
         <Pressable
@@ -75,10 +77,8 @@ export default function PhoneInput({ label, value, onChangeText, error, kind = '
       {shownError ? (
         <Text style={styles.error}>{shownError}</Text>
       ) : check.state === 'valid' ? (
-        <Text style={styles.valid}>✓ {check.message}</Text>
-      ) : (
-        <Text style={styles.hint}>{hint.text}</Text>
-      )}
+        <Text style={styles.valid}>✓ Valid number</Text>
+      ) : null}
 
       <Modal visible={picking} animationType="slide" onRequestClose={() => setPicking(false)}>
         <SafeAreaView style={styles.sheet}>
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.text,
   },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.divider },
   rowActive: { backgroundColor: colors.brandSoft },
   rowName: { flex: 1, fontSize: 16, color: colors.text },
   rowDial: { fontSize: 15, color: colors.muted },

@@ -34,16 +34,16 @@ export default function LoginPage() {
 
   return (
     <div className="grid h-full lg:grid-cols-2">
-      <section className="hidden flex-col justify-between bg-brand-900 p-12 text-white lg:flex">
+      <section className="hidden flex-col justify-between bg-brand-600 p-12 text-white lg:flex">
         <Logo light />
         <div>
           <h1 className="max-w-md text-4xl font-semibold leading-tight">Every repair, from intake to pickup, in one place.</h1>
-          <p className="mt-4 max-w-md text-brand-100">
+          <p className="mt-4 max-w-md text-white/90">
             Create tickets, assign technicians, track progress on web and mobile, and let customers follow their repair with
             a QR code.
           </p>
         </div>
-        <p className="text-sm text-brand-100/70">Final Year Project · Device Repair Tracking System</p>
+        <p className="text-sm text-white/80">Final Year Project · Device Repair Tracking System</p>
       </section>
 
       <section className="flex items-center justify-center p-6">

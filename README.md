@@ -14,7 +14,7 @@ Multi-platform repair ticket and customer tracking system for device repair shop
 - [x] **20%: Shops and staff** (shop registration with duplicate checks, login by phone or email, staff management, roles, shop settings, password change and reset, automated API tests)
 - [x] **30%: Customers and ticket intake** (book a repair at the counter, returning-customer lookup, photos, printable receipt with QR tracking code, ticket list and search, edit with conflict check, cancel, dashboard numbers)
 - [x] **40%: Repair workflow** (assign technicians, status steps with rules, notes, device return, customer tracking page behind the QR code)
-- [ ] 50%: Mobile ticket screens, guest tracking page, demo
+- [x] **50%: Mobile app with every web page** (account, dashboard, tickets, ticket workflow, receipt and QR, new ticket with camera photos, staff, shop settings) and end-to-end demo
 
 ## First-time setup on Windows
 
@@ -75,6 +75,18 @@ npx expo start
 
 Scan the QR code with **Expo Go** (Android) or the **Camera app** (iPhone). Your phone must be on the **same Wi-Fi** as the PC.
 The app finds the API automatically using your PC's IP address.
+
+The phone app has **every page of the web app**, with the same rules (Milestone 5). Only the platform differs:
+
+- **Account:** sign in, register a shop, forgot / reset password, change password.
+- **Dashboard** with the same cards, counts and latest tickets, and a menu (☰) with the same items as the web sidebar.
+- **Tickets:** search and the same filters (status, priority, technician), every ticket action, receipt with QR code (print or save as PDF from the phone).
+- **New ticket** with photos from the camera or gallery.
+- **Staff** and **Shop settings** (including Change shop admin) for the shop admin.
+
+The customer tracking page stays a web page: customers scan the QR code with any phone camera and it opens in their browser, no app needed.
+
+To try the app without a phone, press `w` in the Expo window (or run `npx expo start --web`): it opens in the browser at http://localhost:8081.
 
 If the phone cannot reach the API, allow Node.js through **Windows Defender Firewall** (Private networks) when Windows asks, or run once as admin:
 

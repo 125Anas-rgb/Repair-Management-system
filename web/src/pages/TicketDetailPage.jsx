@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { api, readError } from '../lib/api';
 import { hasRole } from '../lib/labels';
@@ -22,13 +22,19 @@ export default function TicketDetailPage() {
   const [notice, setNotice] = useState(null);
   const [modal, setModal] = useState(null); // 'edit' | 'cancel' | 'adminClose'
   const [viewing, setViewing] = useState(null); // photo being shown large
+  const { setTitle } = useOutletContext() || {};
+  const version = useRef(null);
 
   const load = useCallback(
     () =>
       api
         .get(`/tickets/${id}`)
         .then(({ data }) => {
+          // Something changed since the last load (e.g. the customer approved): the old green message is out of date.
+          if (version.current !== null && data.version !== version.current) setNotice(null);
+          version.current = data.version;
           setTicket(data);
+          setTitle?.(data.publicRef); // the orange bar shows the reference, as on the phone
           setError(null);
         })
         .catch((err) => setError(readError(err).message)),
@@ -36,13 +42,31 @@ export default function TicketDetailPage() {
   );
 
   useEffect(() => {
+    version.current = null;
     load();
   }, [load]);
 
+  // A green message disappears by itself after a few seconds.
+  useEffect(() => {
+    if (!notice) return undefined;
+    const t = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  // While the customer is being asked something, check every 20 seconds for their answer (same as the mobile app).
+  const waiting = ticket?.approval?.status === 'PENDING';
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const t = setInterval(load, 20000);
+    return () => clearInterval(t);
+  }, [waiting, load]);
+
   const done = (message) => {
     setModal(null);
-    setNotice(message);
-    load();
+    // Reload first, then show the message for this change (reloading clears older messages).
+    load().then(() => {
+      if (message) setNotice(message);
+    });
   };
 
   if (error && !ticket) {
@@ -157,7 +181,7 @@ export default function TicketDetailPage() {
 
           <TrackingCard ticket={ticket} canManage={canManage} />
 
-          <Card title="History" description="Every status change. Messages are shown to the customer too.">
+          <Card title="Ticket history">
             <ol className="relative space-y-5 border-l border-slate-200 pl-5">
               {ticket.statusHistory.map((h) => (
                 <li key={h.id} className="relative">
@@ -410,10 +434,10 @@ function CancelModal({ ticket, asAdmin = false, onClose, onDone }) {
     <Modal open title={`${asAdmin ? 'Close' : 'Cancel'} ${ticket.publicRef}?`} onClose={onClose}>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <Alert>{error?.message}</Alert>
-        <p className="text-sm text-slate-600">
+        <p className="whitespace-pre-line text-sm text-slate-600">
           {asAdmin
             ? 'Use this only when a ticket has a problem that cannot be solved in the normal way (a complaint, a mistake, a ticket stuck too long). It is closed as Cancelled from any stage. The customer sees your reason on their tracking page; front desk then returns the device.'
-            : 'Use this when the customer no longer wants the repair. The customer still sees the ticket as Cancelled on their tracking page. Remember to return the device.'}
+            : 'When the customer no longer wants the repair.\nRemember to return the device.'}
         </p>
         <TextArea
           label="Reason"

@@ -82,12 +82,10 @@ const approvalSchema = z.object({
   title: requiredText('what needs approval', 3, 150),
   details: optionalText('details', 1000),
   estimatedCost: z
-    .number({ invalid_type_error: 'Cost must be a number.' })
+    .number({ required_error: 'Enter the estimated cost (Rs 0 if free).', invalid_type_error: 'Enter the estimated cost (Rs 0 if free).' })
     .int('Cost must be whole rupees.')
     .min(0, 'Cost cannot be negative.')
-    .max(10_000_000, 'Cost looks too high.')
-    .nullable()
-    .optional(),
+    .max(10_000_000, 'Cost looks too high.'),
 });
 
 const partsSchema = z.object({

@@ -11,6 +11,7 @@ import { api, readError } from '../lib/api';
 import Logo from '../components/Logo';
 import { Alert, AuthShell, Button, Field } from '../components/ui';
 import IdentifierInput from '../components/IdentifierInput';
+import { formatPhone } from '../lib/phone';
 
 function Panel({ title, subtitle, children }) {
   return (
@@ -28,7 +29,10 @@ function Panel({ title, subtitle, children }) {
 }
 
 export function ForgotPasswordPage() {
-  const [identifier, setIdentifier] = useState('');
+  // Signed in (opened from Change password): the link goes to the person's own phone.
+  const { user } = useAuth();
+  const signedIn = Boolean(user);
+  const [identifier, setIdentifier] = useState(user?.phone || '');
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -48,7 +52,10 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <Panel title="Forgot password" subtitle="Enter the phone number or email you sign in with.">
+    <Panel
+      title={signedIn ? 'Forgot your current password?' : 'Forgot password'}
+      subtitle={signedIn ? `We will send a reset link to ${formatPhone(user.phone)}.` : 'Enter the phone number or email you sign in with.'}
+    >
       {result ? (
         <div className="space-y-4">
           <Alert kind="success">{result.message}</Alert>
@@ -65,15 +72,15 @@ export function ForgotPasswordPage() {
       ) : (
         <form onSubmit={onSubmit} noValidate className="space-y-5">
           <Alert>{error?.message}</Alert>
-          <IdentifierInput value={identifier} onChange={setIdentifier} error={error?.fields?.identifier} />
+          {!signedIn && <IdentifierInput value={identifier} onChange={setIdentifier} error={error?.fields?.identifier} />}
           <Button type="submit" busy={busy} className="w-full py-2.5">
             Send reset link
           </Button>
         </form>
       )}
       <p className="mt-6 text-center text-sm">
-        <Link to="/login" className="font-medium text-brand-700 hover:underline">
-          Back to sign in
+        <Link to={signedIn ? '/change-password' : '/login'} className="font-medium text-brand-700 hover:underline">
+          {signedIn ? 'Back to change password' : 'Back to sign in'}
         </Link>
       </p>
     </Panel>
@@ -81,6 +88,8 @@ export function ForgotPasswordPage() {
 }
 
 export function ResetPasswordPage() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const token = params.get('token') || '';
   const [form, setForm] = useState({ newPassword: '', confirm: '' });
@@ -113,9 +122,23 @@ export function ResetPasswordPage() {
       {done ? (
         <div className="space-y-5">
           <Alert kind="success">{done}</Alert>
-          <Link to="/login" className="block text-center text-sm font-medium text-brand-700 hover:underline">
-            Go to sign in
-          </Link>
+          {user ? (
+            // A reset signs out every device, so sign in again with the new password.
+            <button
+              type="button"
+              onClick={async () => {
+                await logout();
+                navigate('/login', { replace: true });
+              }}
+              className="block w-full text-center text-sm font-medium text-brand-700 hover:underline"
+            >
+              Sign in with your new password
+            </button>
+          ) : (
+            <Link to="/login" className="block text-center text-sm font-medium text-brand-700 hover:underline">
+              Go to sign in
+            </Link>
+          )}
         </div>
       ) : (
         <form onSubmit={onSubmit} noValidate className="space-y-5">
@@ -192,6 +215,13 @@ export function ChangePasswordPage() {
           onChange={onChange}
           error={error?.fields?.currentPassword}
         />
+        {!forced && (
+          <p className="-mt-3 text-right text-sm">
+            <Link to="/forgot-password" className="font-medium text-brand-700 hover:underline">
+              Forgot your current password?
+            </Link>
+          </p>
+        )}
         <Field
           label="New password"
           name="newPassword"

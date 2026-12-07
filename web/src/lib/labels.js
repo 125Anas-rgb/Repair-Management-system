@@ -20,9 +20,9 @@ export function rolesLabel(roles = []) {
 
 /** Choices for a staff member's work (a shop's single admin is changed separately). */
 export const WORK_CHOICES = [
-  { value: 'FRONT_DESK', label: 'Front desk', text: 'Customers, ticket intake, pickup' },
-  { value: 'TECHNICIAN', label: 'Technician', text: 'Repairs devices, can be assigned tickets' },
-  { value: 'BOTH', label: 'Both', text: 'Small shops: does front desk and repairs' },
+  { value: 'FRONT_DESK', label: 'Front desk', text: 'Device intake/pickup, creates tickets' },
+  { value: 'TECHNICIAN', label: 'Technician', text: 'Repairs devices, are assigned tickets' },
+  { value: 'BOTH', label: 'Both', text: 'Both front desk and technician roles' },
 ];
 
 export const choiceToRoles = (choice) => (choice === 'BOTH' ? ['FRONT_DESK', 'TECHNICIAN'] : [choice]);
@@ -34,9 +34,11 @@ export function rolesToChoice(roles = []) {
   return tech ? 'TECHNICIAN' : 'FRONT_DESK';
 }
 
+// Separate groups: "Front desk" and "Technician" mean only that role; people who do both are under "Both".
+// No "Shop admin" filter: there is one admin and their card is always at the top of the list.
 export const ROLE_FILTERS = [
   { value: '', label: 'All roles' },
-  { value: 'SHOP_ADMIN', label: 'Shop admin' },
   { value: 'FRONT_DESK', label: 'Front desk' },
   { value: 'TECHNICIAN', label: 'Technician' },
+  { value: 'BOTH', label: 'Both' },
 ];

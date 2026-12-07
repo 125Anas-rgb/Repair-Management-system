@@ -309,6 +309,9 @@ async function updateTicket(ctx, id, { version, ...changes }, ip) {
   const before = await prisma.repairTicket.findFirst({ where: { id, shopId: ctx.shopId } });
   if (!before) throw notFound('Ticket not found.');
   if (CLOSED_STATUSES.includes(before.status)) throw badRequest('A closed ticket cannot be edited.');
+  if (before.status !== 'RECEIVED') {
+    throw badRequest('Intake details are locked once the technician starts work. Add a note instead.');
+  }
 
   const map = {
     deviceCategory: changes.device?.category,

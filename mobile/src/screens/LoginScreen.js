@@ -16,7 +16,7 @@ import { readError } from '../lib/api';
 import { colors } from '../theme/colors';
 import PhoneInput from '../components/PhoneInput';
 
-export default function LoginScreen() {
+export default function LoginScreen({ navigation }) {
   const { login } = useAuth();
   const [mode, setMode] = useState('phone'); // sign in with 'phone' or 'email'
   const [identifier, setIdentifier] = useState('');
@@ -48,7 +48,7 @@ export default function LoginScreen() {
           </View>
 
           <Text style={styles.title}>Sign in</Text>
-          <Text style={styles.subtitle}>Staff sign in to manage repairs on the go.</Text>
+          <Text style={styles.subtitle}>Staff sign in to manage your shop's repairs.</Text>
 
           {error && (
             <View style={styles.alert}>
@@ -109,7 +109,9 @@ export default function LoginScreen() {
           />
           {error?.fields?.password && <Text style={styles.fieldError}>{error.fields.password}</Text>}
 
-          <Text style={styles.help}>Forgot your password? Ask your shop admin to set a temporary one.</Text>
+          <Pressable onPress={() => navigation.navigate('ForgotPassword')} style={{ alignSelf: 'flex-end', marginTop: 12, padding: 4 }} accessibilityRole="link">
+            <Text style={styles.link}>Forgot password?</Text>
+          </Pressable>
 
           <Pressable
             onPress={onSubmit}
@@ -118,6 +120,13 @@ export default function LoginScreen() {
           >
             {busy ? <ActivityIndicator color={colors.white} /> : <Text style={styles.buttonText}>Sign in</Text>}
           </Pressable>
+
+          <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', marginTop: 24 }}>
+            <Text style={{ color: colors.muted }}>New repair shop? </Text>
+            <Pressable onPress={() => navigation.navigate('RegisterShop')} accessibilityRole="link">
+              <Text style={styles.link}>Register your shop</Text>
+            </Pressable>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -157,7 +166,8 @@ const styles = StyleSheet.create({
   inputError: { borderColor: colors.danger },
   fieldError: { color: colors.danger, fontSize: 12, marginTop: 4 },
   help: { color: colors.muted, fontSize: 13, marginTop: 16 },
-  switch: { flexDirection: 'row', alignSelf: 'flex-start', backgroundColor: colors.white, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, padding: 4 },
+  link: { color: colors.brandDark, fontWeight: '600', fontSize: 14 },
+  switch: { flexDirection: 'row', alignSelf: 'flex-start', backgroundColor: colors.white, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: 10, padding: 4 },
   switchItem: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
   switchActive: { backgroundColor: colors.brandSoft },
   switchText: { color: colors.muted, fontWeight: '600' },

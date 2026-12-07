@@ -53,8 +53,8 @@ export default function DashboardPage() {
 
       {isAdmin && (
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          <QuickLink to="/staff" title="Manage staff" text="Add front desk and technicians, change roles, deactivate accounts." />
-          <QuickLink to="/settings" title="Shop settings" text="Update your shop's name, phone, email and address." />
+          <QuickLink to="/staff" title="Manage staff" text="Manage your staff." />
+          <QuickLink to="/settings" title="Shop settings" text="Update your shop's details." />
         </div>
       )}
 
@@ -82,7 +82,7 @@ export default function DashboardPage() {
         </div>
         {recent && recent.length === 0 && (
           <p className="px-5 py-8 text-center text-sm text-slate-500">
-            {canBook ? 'No open tickets yet. Book the first repair with "New ticket".' : 'No tickets are assigned to you yet.'}
+            {canBook ? 'No open tickets yet.' : isAdmin ? 'No ongoing repairs in your shop right now.' : 'No tickets are assigned to you yet.'}
           </p>
         )}
         <ul className="divide-y divide-slate-100">
@@ -109,8 +109,8 @@ export default function DashboardPage() {
 
 function Card({ label, value, hint }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</p>
+    <div className="info-card rounded-xl border border-l-4 border-slate-200 border-l-brand-600 bg-white p-5">
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p>
       <p className="mt-2 text-lg font-semibold capitalize">{value}</p>
       {hint && <p className="mt-0.5 truncate text-sm text-slate-500">{hint}</p>}
     </div>
@@ -121,7 +121,7 @@ function Stat({ label, value, to }) {
   const body = (
     <>
       <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</p>
-      <p className="mt-2 text-3xl font-semibold tabular-nums">{value ?? '–'}</p>
+      <p className="mt-2 text-3xl font-semibold tabular-nums text-accent">{value ?? '–'}</p>
     </>
   );
   return to ? (
@@ -135,7 +135,7 @@ function Stat({ label, value, to }) {
 
 function QuickLink({ to, title, text }) {
   return (
-    <Link to={to} className="bg-[#ffe09d] rounded-xl border border-slate-200 p-5 hover:border-brand-500 hover:bg-brand-50/40">
+    <Link to={to} className="rounded-xl border border-slate-200 bg-white p-5 hover:border-brand-500">
       <p className="font-semibold">{title} →</p>
       <p className="mt-1 text-sm text-slate-500">{text}</p>
     </Link>

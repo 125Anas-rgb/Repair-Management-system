@@ -84,7 +84,7 @@ export function ChoicePills({ label, value, onChange, options, error }) {
             aria-pressed={value === o.value}
             className={`rounded-full border px-3 py-1.5 text-sm ${
               value === o.value
-                ? 'border-brand-600 bg-brand-50 font-medium text-brand-800'
+                ? 'border-brand-600 bg-white font-semibold text-brand-800 ring-1 ring-brand-600'
                 : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
             }`}
           >

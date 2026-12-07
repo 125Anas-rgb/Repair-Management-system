@@ -27,6 +27,10 @@ export const DEVICE = {
   DESKTOP: 'Desktop',
   SMARTWATCH: 'Smartwatch',
   CONSOLE: 'Game console',
+  TELEVISION: 'Television',
+  AUDIO: 'Audio device',
+  CAMERA: 'Camera',
+  PRINTER: 'Printer',
   OTHER: 'Other',
 };
 
@@ -47,16 +51,16 @@ export const formatDate = (value) => (value ? new Date(value).toLocaleDateString
  * The server decides which steps a user may take (ticket.actions.transitions).
  */
 export const STEP = {
-  DIAGNOSING: { label: 'Start diagnosis', hint: 'You are checking what is wrong with the device.' },
+  DIAGNOSING: { label: 'Start diagnosis', hint: '\nCheck what is wrong with the device.' },
   AWAITING_APPROVAL: {
     label: 'Ask customer to approve',
-    hint: 'Say exactly what the customer is asked to approve. They can approve, decline, message or call from their tracking page.',
+    hint: '\nClarify exactly what the customer has to approve.',
   },
   AWAITING_PARTS: {
     label: 'Ask customer for parts',
-    hint: 'List the parts the customer must provide. When they confirm on their tracking page, the ticket returns to Diagnosing.',
+    hint: '\nList the parts the customer must provide.\nAfter providing parts, the ticket returns to Diagnosing.',
   },
-  REPAIRING: { label: 'Start repair', hint: 'From Awaiting approval: the customer has agreed to the repair.' },
+  REPAIRING: { label: 'Start repair', hint: '\nMake sure that the customer has agreed to the repair.' },
   QUALITY_CHECK: { label: 'Send to quality check', hint: 'The repair is done and is being tested.' },
   READY_FOR_PICKUP: { label: 'Ready for pickup', hint: 'The customer can come and collect the device.' },
   COMPLETED: {
@@ -65,19 +69,19 @@ export const STEP = {
   },
   UNREPAIRABLE: {
     label: 'Mark unrepairable',
-    hint: 'Explain why the device cannot be repaired. The customer sees this message.',
+    hint: 'Explain why the device cannot be repaired.',
     danger: true,
   },
 };
 
 // After quality check the same steps mean something different, so the buttons say so.
 export const STEP_AFTER_TEST = {
-  READY_FOR_PICKUP: { label: 'Passed: ready for pickup', hint: 'The device passed testing. The customer can collect it.' },
-  REPAIRING: { label: 'Failed: back to repair', hint: 'Testing found a problem the technician can fix.' },
-  DIAGNOSING: { label: 'Failed: diagnose again', hint: 'Testing found a new or different problem that needs checking.' },
+  READY_FOR_PICKUP: { label: 'Passed: ready for pickup', hint: '\nThe device passed testing. The customer can collect it.' },
+  REPAIRING: { label: 'Failed: back to repair', hint: '\nTesting found a problem the technician can fix.' },
+  DIAGNOSING: { label: 'Failed: diagnose again', hint: '\nTesting found a new or different problem that needs checking.' },
   UNREPAIRABLE: {
     label: 'Mark unrepairable',
-    hint: 'Testing shows the device cannot be fixed. Explain why; the customer sees this message.',
+    hint: '\nTesting shows the device cannot be fixed. Explain why.',
     danger: true,
   },
 };
@@ -98,7 +102,7 @@ export const formatRs = (n) => (n == null ? '' : `Rs ${Number(n).toLocaleString(
 export const NOTE_KIND = {
   DIAGNOSIS: { label: 'Diagnosis', tone: 'amber', hint: 'What is wrong and what work is needed' },
   REPAIR: { label: 'Repair', tone: 'teal', hint: 'What was done' },
-  INTERNAL: { label: 'Internal', tone: 'slate', hint: 'Staff-only message, e.g. for the counter' },
+  INTERNAL: { label: 'Internal', tone: 'slate', hint: 'Staff-only message' },
 };
 
 /** Minutes as "1 h 30 min". */

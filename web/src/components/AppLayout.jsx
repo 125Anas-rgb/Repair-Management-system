@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import Logo from './Logo';
 import { hasRole, rolesLabel } from '../lib/labels';
@@ -11,15 +12,33 @@ const NAV = [
   { to: '/settings', label: 'Shop settings', roles: ['SHOP_ADMIN'] },
 ];
 
+// Title in the orange bar of each page, like the mobile app's header.
+function titleFor(path) {
+  if (path === '/') return 'Dashboard';
+  if (path === '/tickets') return 'Tickets';
+  if (path === '/tickets/new') return 'New ticket';
+  if (/^\/tickets\/[^/]+\/receipt$/.test(path)) return 'Receipt';
+  if (/^\/tickets\/[^/]+$/.test(path)) return 'Ticket';
+  if (path === '/staff') return 'Staff';
+  if (path === '/settings') return 'Shop settings';
+  return '';
+}
+
 export default function AppLayout() {
   const { user, shop, roles, logout } = useAuth();
   const items = NAV.filter((n) => hasRole(roles, ...n.roles));
+  const { pathname } = useLocation();
+  // A page can show something more specific, e.g. the ticket reference (set through the outlet context).
+  const [custom, setCustom] = useState({ path: null, title: '' });
+  const title = custom.path === pathname && custom.title ? custom.title : titleFor(pathname);
+  const setTitle = (t) => setCustom({ path: pathname, title: t });
 
   return (
     <div className="flex h-full">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex print:!hidden">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <Logo />
+        {/* Orange top bar, like the mobile app's header */}
+        <div className="bg-brand-600 px-5 py-4">
+          <Logo light />
         </div>
         <div className="px-5 py-4">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Shop</p>
@@ -69,14 +88,20 @@ export default function AppLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden print:hidden">
-          <Logo />
-          <button type="button" onClick={logout} className="text-sm text-slate-600">
+        {/* Orange top bar with the page title, like the mobile app (lines up with the orange logo block) */}
+        <header className="flex h-16 shrink-0 items-center justify-between gap-4 bg-brand-600 px-4 md:px-8 print:hidden">
+          <div className="flex min-w-0 items-center gap-4">
+            <span className="md:hidden">
+              <Logo light />
+            </span>
+            <h1 className="truncate text-lg font-bold text-white">{title}</h1>
+          </div>
+          <button type="button" onClick={logout} className="text-sm font-semibold text-white md:hidden">
             Sign out
           </button>
         </header>
         <main className="flex-1 overflow-y-auto p-6 md:p-8 print:overflow-visible print:p-0">
-          <Outlet />
+          <Outlet context={{ setTitle }} />
         </main>
       </div>
     </div>

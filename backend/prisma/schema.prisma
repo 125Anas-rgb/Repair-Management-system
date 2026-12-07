@@ -51,6 +51,10 @@ enum DeviceCategory {
   DESKTOP
   SMARTWATCH
   CONSOLE
+  TELEVISION
+  AUDIO
+  CAMERA
+  PRINTER
   OTHER
 }
 

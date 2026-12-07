@@ -55,7 +55,7 @@ export default function StaffPage() {
       <BackToDashboard />
       <PageHeader
         title="Staff"
-        description="People who can sign in to your shop. Each person signs in with their own phone number."
+        description="Manage your shop staff"
         action={<Button onClick={() => setModal({ type: 'add' })}>Add staff</Button>}
       />
 
@@ -237,8 +237,7 @@ function StaffFormModal({ member, onClose, onDone }) {
           <fieldset className="rounded-lg border border-slate-200 p-3">
             <legend className="px-1 text-sm font-medium text-slate-700">Role</legend>
             <p className="text-sm text-slate-600">
-              <span className="font-medium">Shop admin.</span> Manages staff and shop details, sees every ticket and can close one that
-              has a problem. Tick what else this person does:
+              <span className="font-medium">Shop admin.</span> Manages staff and shop , what else it does:
             </p>
             <label className="mt-3 flex items-start gap-2 text-sm">
               <input
@@ -274,7 +273,7 @@ function StaffFormModal({ member, onClose, onDone }) {
                 <label
                   key={c.value}
                   className={`cursor-pointer rounded-lg border p-3 text-sm ${
-                    form.work === c.value ? 'border-brand-600 bg-brand-50/60 ring-1 ring-brand-600' : 'border-slate-300 hover:bg-slate-50'
+                    form.work === c.value ? 'border-brand-600 bg-white ring-1 ring-brand-600' : 'border-slate-300 hover:bg-slate-50'
                   }`}
                 >
                   <input

@@ -79,11 +79,11 @@ export default function TrackPage() {
   }, [waiting, token]);
 
   return (
-    <div className="min-h-full bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="min-h-full">
+      <header className="bg-brand-600">
         <div className="mx-auto flex max-w-xl items-center justify-between px-4 py-3">
-          <Logo />
-          <span className="text-xs text-slate-500">Repair tracking</span>
+          <Logo light />
+          <span className="text-xs font-medium text-white">Repair tracking</span>
         </div>
       </header>
 
@@ -95,21 +95,13 @@ export default function TrackPage() {
             <p className="mt-2 text-sm text-slate-600">{error}</p>
           </section>
         )}
-        {data && <Tracking data={data} token={token} onChange={setData} />}
-        {data && (
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Checked {checkedAt && formatDateTime(checkedAt)}</span>
-            <button type="button" onClick={load} disabled={busy} className="font-semibold text-brand-700 hover:underline disabled:opacity-60">
-              {busy ? 'Checking…' : 'Check again'}
-            </button>
-          </div>
-        )}
+        {data && <Tracking data={data} token={token} onChange={setData} onRefresh={load} busy={busy} checkedAt={checkedAt} />}
       </main>
     </div>
   );
 }
 
-function Tracking({ data, token, onChange }) {
+function Tracking({ data, token, onChange, onRefresh, busy, checkedAt }) {
   const { ticket, shop, timeline } = data;
   const stage = STAGE_OF[ticket.status];
   const stopped = ticket.status === 'CANCELLED' || ticket.status === 'UNREPAIRABLE';
@@ -121,7 +113,19 @@ function Tracking({ data, token, onChange }) {
   return (
     <>
       <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <p className="text-sm text-slate-500">{shop.name}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm text-slate-500">{shop.name}</p>
+          {/* Refresh sits right above the status, where the customer looks for news. */}
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={busy}
+            title={checkedAt ? `Updated ${formatDateTime(checkedAt)}` : undefined}
+            className="text-sm font-semibold text-brand-700 hover:underline disabled:opacity-60"
+          >
+            {busy ? 'Refreshing…' : '↻ Refresh'}
+          </button>
+        </div>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
           <h1 className="font-mono text-xl font-bold">{ticket.publicRef}</h1>
           <StatusBadge status={ticket.status} />
@@ -399,7 +403,7 @@ function ChatPanel({ data, token, open, onClose, onChange }) {
         ) : (
           <p className="text-center text-xs text-slate-500">This request is closed.</p>
         )}
-        <p className="text-center text-xs text-slate-500">The shop replies here; this page checks for new replies every 20 seconds.</p>
+        <p className="text-center text-xs text-slate-500">The shop member replies here</p>
       </div>
     </Modal>
   );

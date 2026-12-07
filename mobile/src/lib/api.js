@@ -1,6 +1,7 @@
 import axios from 'axios';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 
 /**
  * API address.
@@ -10,6 +11,8 @@ import * as SecureStore from 'expo-secure-store';
  */
 function resolveApiUrl() {
   if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
+  // In a web browser (npx expo start --web) the page's own computer runs the backend.
+  if (Platform.OS === 'web') return `${window.location.protocol}//${window.location.hostname}:4000/api/v1`;
   const hostUri = Constants.expoConfig?.hostUri; // e.g. "192.168.1.5:8081"
   const host = hostUri ? hostUri.split(':')[0] : 'localhost';
   return `http://${host}:4000/api/v1`;
@@ -18,9 +21,20 @@ function resolveApiUrl() {
 export const API_URL = resolveApiUrl();
 const STORAGE_KEY = 'repairtrack_session';
 
+// The phone keeps the session in its encrypted storage. A web browser (used for testing and demos)
+// has no secure store, so there the session lives in localStorage.
+const store =
+  Platform.OS === 'web'
+    ? {
+        getItemAsync: async (k) => window.localStorage.getItem(k),
+        setItemAsync: async (k, v) => window.localStorage.setItem(k, v),
+        deleteItemAsync: async (k) => window.localStorage.removeItem(k),
+      }
+    : SecureStore;
+
 export async function loadSession() {
   try {
-    const raw = await SecureStore.getItemAsync(STORAGE_KEY);
+    const raw = await store.getItemAsync(STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -29,8 +43,8 @@ export async function loadSession() {
 
 export async function saveSession(session) {
   try {
-    if (session) await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(session));
-    else await SecureStore.deleteItemAsync(STORAGE_KEY);
+    if (session) await store.setItemAsync(STORAGE_KEY, JSON.stringify(session));
+    else await store.deleteItemAsync(STORAGE_KEY);
   } catch {
     // ignore storage failures; user just signs in again next time
   }

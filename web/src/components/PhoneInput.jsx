@@ -39,8 +39,9 @@ export default function PhoneInput({ label, name, value, onChange, error, option
     emit(country, next);
   };
 
-  // Server error wins; otherwise show our own check once the user has left the field.
-  const shownError = error || (touched && check.state !== 'valid' && check.state !== 'empty' ? check.message : null);
+  // Only three states under the field: empty (nothing), valid, invalid. A server error (e.g. already used) wins.
+  // "Invalid" shows once the user has left the field, so it does not flash while they are still typing.
+  const shownError = error || (touched && check.state !== 'valid' && check.state !== 'empty' ? 'Invalid number' : null);
   const borderClass = shownError
     ? 'border-red-400'
     : 'border-slate-300 focus-within:border-brand-500';
@@ -85,12 +86,8 @@ export default function PhoneInput({ label, name, value, onChange, error, option
       {shownError ? (
         <span className="mt-1 block text-xs text-red-600">{shownError}</span>
       ) : check.state === 'valid' ? (
-        <span className="mt-1 block text-xs text-emerald-700">✓ {check.message}</span>
-      ) : (
-        <span className="mt-1 block text-xs text-slate-500">
-          {sample.text}
-        </span>
-      )}
+        <span className="mt-1 block text-xs text-emerald-700">✓ Valid number</span>
+      ) : null}
     </div>
   );
 }

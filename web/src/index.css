@@ -1,14 +1,30 @@
 @import 'tailwindcss';
 
+/*
+ * Colours: the same set as the mobile app (mobile/src/theme/colors.js).
+ * The light greys are warmed up so borders, lines and hover tints match the phone.
+ */
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --color-brand-50: #f0fdfa;
-  --color-brand-100: #ccfbf1;
-  --color-brand-500: #14b8a6;
+
+  /* Brand orange (was teal in the light shades) */
+  --color-brand-50: #fff4d6;
+  --color-brand-100: #ffe7b3;
+  --color-brand-500: #ffae00;
   --color-brand-600: #ffae00;
   --color-brand-700: #ff8800;
-  --color-brand-800: #115e59;
-  --color-brand-900: #134e4a;
+  --color-brand-800: #9a5b00;
+  --color-brand-900: #7a4700;
+
+  /* Warm light greys (mobile: divider #F3EEE6, cardBorder #EDE6DA, border #DDD5C8, label #8A7F70) */
+  --color-slate-50: #faf6ef;
+  --color-slate-100: #f3eee6;
+  --color-slate-200: #ede6da;
+  --color-slate-300: #ddd5c8;
+  --color-slate-400: #8a7f70;
+
+  /* Mobile "accent": big numbers and links */
+  --color-accent: #e08a00;
 }
 
 html,
@@ -18,5 +34,40 @@ body,
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply text-slate-900 antialiased;
+  background-color: #fdfbf7; /* same warm background as the phone */
+}
+
+/* ------------------------------------------------------------------
+ * Claymorphism, only on big areas: cards, panels and pop-up windows.
+ * Text boxes, buttons, pills and small boxes stay flat, as on the phone.
+ * Turned on by data-ui="clay" on <html> in index.html; remove it for the flat look.
+ * ------------------------------------------------------------------ */
+html[data-ui='clay'] {
+  --clay-shadow: 10px 12px 24px rgba(150, 120, 80, 0.14), -6px -6px 16px rgba(255, 255, 255, 0.9),
+    inset -3px -4px 8px rgba(190, 160, 120, 0.1), inset 3px 3px 8px rgba(255, 255, 255, 0.95);
+}
+
+/* Cards and panels: white like the phone, soft puffy edges instead of a hard border */
+html[data-ui='clay'] .rounded-xl.border:not(.border-dashed) {
+  border-color: transparent;
+  border-radius: 22px;
+  background-color: #ffffff;
+  box-shadow: var(--clay-shadow);
+}
+/* Shop / role / status boxes keep their orange stripe on the left, as on the phone */
+html[data-ui='clay'] .info-card.rounded-xl.border.border-l-4 {
+  border-left-color: #ffae00;
+}
+/* Pop-up windows */
+html[data-ui='clay'] [role='dialog'] {
+  border-radius: 24px;
+  box-shadow: 14px 18px 40px rgba(120, 90, 50, 0.28);
+}
+
+/* Print stays plain */
+@media print {
+  html[data-ui='clay'] * {
+    box-shadow: none !important;
+  }
 }

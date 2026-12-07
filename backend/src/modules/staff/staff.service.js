@@ -30,9 +30,11 @@ async function loadMember(shopId, memberId) {
 async function listStaff(ctx, { role, status = 'all' }) {
   const shop = await prisma.shop.findUnique({ where: { id: ctx.shopId } });
   const where = { shopId: ctx.shopId };
+  // Work-role groups do not overlap: "Both" is its own group (FR-69).
   if (role === 'SHOP_ADMIN') where.userId = shop.primaryAdminId;
-  if (role === 'FRONT_DESK') where.isFrontDesk = true;
-  if (role === 'TECHNICIAN') where.isTechnician = true;
+  if (role === 'FRONT_DESK') Object.assign(where, { isFrontDesk: true, isTechnician: false });
+  if (role === 'TECHNICIAN') Object.assign(where, { isTechnician: true, isFrontDesk: false });
+  if (role === 'BOTH') Object.assign(where, { isFrontDesk: true, isTechnician: true });
   if (status === 'active') where.isActive = true;
   if (status === 'inactive') where.isActive = false;
 

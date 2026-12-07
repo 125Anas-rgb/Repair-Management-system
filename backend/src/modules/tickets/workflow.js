@@ -84,7 +84,8 @@ function allowedActions(ctx, ticket) {
   const desk = isFrontDesk(ctx);
   return {
     transitions,
-    canEdit: desk && !closed,
+    // Intake details can be corrected only until the technician starts work (diagnosis).
+    canEdit: desk && ticket.status === 'RECEIVED',
     canCancel: desk && CANCELLABLE_STATUSES.includes(ticket.status),
     canAssign: desk && !closed,
     canUnassign: desk && ticket.status === 'RECEIVED' && Boolean(ticket.assignedTechnicianId),

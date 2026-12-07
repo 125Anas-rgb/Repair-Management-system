@@ -100,16 +100,17 @@ export function Modal({ open, title, onClose, children }) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+        className="w-full max-w-md overflow-hidden rounded-xl bg-white shadow-xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close">
+        {/* Orange title bar, like the pop-up screens in the mobile app */}
+        <div className="flex items-start justify-between gap-4 bg-brand-600 px-6 py-4">
+          <h2 className="text-lg font-semibold text-white">{title}</h2>
+          <button type="button" onClick={onClose} className="font-semibold text-white hover:text-white/80" aria-label="Close">
             ✕
           </button>
         </div>
-        <div className="mt-5">{children}</div>
+        <div className="p-6">{children}</div>
       </div>
     </div>
   );

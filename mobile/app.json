@@ -21,7 +21,14 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "RepairTrack uses your photos to attach pictures of a device to its repair ticket.",
+          "cameraPermission": "RepairTrack uses the camera to photograph a device when it is booked for repair."
+        }
+      ]
     ],
     "scheme": "repairtrack"
   }

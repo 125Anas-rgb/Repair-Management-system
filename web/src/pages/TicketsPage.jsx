@@ -25,7 +25,15 @@ export default function TicketsPage() {
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const notice = useLocation().state?.notice; // e.g. after declining a job
+  const location = useLocation();
+  const [notice, setNotice] = useState(location.state?.notice); // e.g. after declining a job
+  useEffect(() => setNotice(location.state?.notice), [location.state]);
+  // The green message disappears by itself after a few seconds.
+  useEffect(() => {
+    if (!notice) return undefined;
+    const t = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   // Wait until typing pauses before searching.
   useEffect(() => {
@@ -66,7 +74,7 @@ export default function TicketsPage() {
     <div className="mx-auto max-w-6xl">
       <PageHeader
         title="Tickets"
-        description={canBook ? 'Every repair booked in your shop.' : seesAll ? 'Every repair in your shop (view only).' : 'Repairs assigned to you.'}
+        description={canBook ? 'Every repair booked in your shop.' : seesAll ? 'Every repair in your shop.' : 'Repairs assigned to you.'}
         action={
           canBook && (
             <Link to="/tickets/new" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
@@ -164,7 +172,7 @@ export default function TicketsPage() {
             {data?.items.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
-                  {search || status !== 'OPEN' || priority || technician ? 'No tickets match these filters.' : canBook ? 'No open tickets. Book the first one with "New ticket".' : 'No tickets are assigned to you yet.'}
+                  {search || status !== 'OPEN' || priority || technician ? 'No tickets match these filters.' : canBook ? 'No open tickets.' : seesAll ? 'No ongoing repairs in your shop right now.' : 'No tickets are assigned to you yet.'}
                 </td>
               </tr>
             )}

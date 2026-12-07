@@ -998,3 +998,56 @@ test('waiting for parts: the technician lists the parts; the customer confirms p
   assert.deepEqual(t.actions.transitions.map((x) => x.to), ['AWAITING_APPROVAL', 'AWAITING_PARTS', 'REPAIRING', 'UNREPAIRABLE']);
 });
 
+
+test('more device types (TV, audio, camera, printer) can be booked', async () => {
+  for (const category of ['TELEVISION', 'AUDIO', 'CAMERA', 'PRINTER']) {
+    const res = await call('POST', '/tickets', { token: deskToken, body: intake({ device: { category, brand: 'Sony', model: 'Model X' } }) });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.body.ticket.deviceCategory, category);
+  }
+});
+
+test('intake details can be edited only until the technician starts diagnosis', async () => {
+  let t = await ticketFor('Edit Lock', 1);
+  assert.equal(t.actions?.canEdit ?? (await call('GET', `/tickets/${t.id}`, { token: deskToken })).body.actions.canEdit, true);
+  t = await assignAccepted(t, techId, techToken);
+  t = (await move(t, 'DIAGNOSING', techToken)).body;
+  assert.equal(t.status, 'DIAGNOSING');
+  const desk = (await call('GET', `/tickets/${t.id}`, { token: deskToken })).body;
+  assert.equal(desk.actions.canEdit, false, 'no Edit button once diagnosis starts');
+  const res = await call('PATCH', `/tickets/${t.id}`, { token: deskToken, body: { version: desk.version, priority: 'URGENT' } });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error.message, /locked/);
+});
+
+test('an approval request needs an estimated cost; Rs 0 is allowed', async () => {
+  let t = await ticketFor('Cost Check', 2);
+  t = await assignAccepted(t, techId, techToken);
+  t = (await move(t, 'DIAGNOSING', techToken)).body;
+  const ask = (approval) =>
+    call('POST', `/tickets/${t.id}/status`, { token: techToken, body: { to: 'AWAITING_APPROVAL', version: t.version, approval } });
+  let res = await ask({ title: 'Clean charging port' });
+  assert.equal(res.status, 400, JSON.stringify(res.body));
+  assert.ok(res.body.error.details.fields['approval.estimatedCost']);
+  assert.equal((await ask({ title: 'Clean charging port', estimatedCost: -5 })).status, 400);
+  assert.equal((await ask({ title: 'Clean charging port', estimatedCost: 12.5 })).status, 400);
+  res = await ask({ title: 'Clean charging port', estimatedCost: 0 });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.approval.estimatedCost, 0);
+});
+
+test('staff role filter: front desk only, technician only, and both are separate groups', async () => {
+  const res = await call('POST', '/staff', {
+    token: shop4.accessToken,
+    body: { fullName: 'Both Roles', phone: `0334${run}9`, roles: ['FRONT_DESK', 'TECHNICIAN'], password: 'Temp1234' },
+  });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  const list = async (role) => (await call('GET', `/staff?role=${role}`, { token: shop4.accessToken })).body;
+  const both = await list('BOTH');
+  assert.ok(both.some((m) => m.fullName === 'Both Roles'));
+  assert.ok(both.every((m) => m.roles.includes('FRONT_DESK') && m.roles.includes('TECHNICIAN')));
+  const desk = await list('FRONT_DESK');
+  assert.ok(desk.length > 0 && desk.every((m) => !m.roles.includes('TECHNICIAN')));
+  const tech = await list('TECHNICIAN');
+  assert.ok(tech.length > 0 && tech.every((m) => !m.roles.includes('FRONT_DESK')));
+});

@@ -65,7 +65,7 @@ export function NextStepCard({ ticket, onDone }) {
   } else if (ticket.assignmentStatus === 'PENDING') {
     summary = `Waiting for ${tech} to accept the job.`;
   } else if (ticket.status === 'AWAITING_APPROVAL' && request) {
-    summary = 'Waiting for the customer to approve or decline on their tracking page. Only the customer can answer.';
+    summary = 'Waiting for the customer to approve or decline on their tracking page.';
   } else if (ticket.status === 'AWAITING_PARTS' && request) {
     summary = `Waiting for the customer to provide: ${request.title}. When they confirm on their tracking page, the ticket returns to Diagnosing.`;
   } else if (!actions.transitions.length) {
@@ -76,7 +76,7 @@ export function NextStepCard({ ticket, onDone }) {
   const work = actions.transitions.filter((t) => !info(t).danger);
   const danger = actions.transitions.filter((t) => info(t).danger);
   if (ticket.status === 'QUALITY_CHECK' && actions.transitions.length) {
-    summary = 'Test the device, then choose the result. Each choice asks for your test report.';
+    summary = 'Test the device, then choose the result.';
   }
   if (!summary && !work.length && !danger.length && !actions.canRecordReturn && !actions.canRespondToAssignment) return null;
 
@@ -189,6 +189,12 @@ function StatusModal({ ticket, step, onClose, onDone }) {
 
   const onSubmit = async (e) => {
     e.preventDefault();
+    // The customer approves a price, so the cost must be filled in (Rs 0 if the work is free).
+    if (step.approvalRequired && !/^\d+$/.test(String(approval.estimatedCost).trim())) {
+      const msg = 'Enter the estimated cost (Rs 0 if free).';
+      setError({ message: msg, fields: { 'approval.estimatedCost': msg } });
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -202,7 +208,7 @@ function StatusModal({ ticket, step, onClose, onDone }) {
               approval: {
                 title: approval.title,
                 details: approval.details,
-                ...(approval.estimatedCost !== '' ? { estimatedCost: Number(approval.estimatedCost) } : {}),
+                estimatedCost: Number(approval.estimatedCost),
               },
             }
           : {}),
@@ -224,7 +230,7 @@ function StatusModal({ ticket, step, onClose, onDone }) {
             Reload the latest version
           </Button>
         )}
-        <p className="text-sm text-slate-600">
+        <p className="whitespace-pre-line text-sm text-slate-600">
           {STATUS[ticket.status]?.label} → <strong>{STATUS[step.to]?.label}</strong>. {info.hint}
         </p>
         {step.approvalRequired && (
@@ -250,14 +256,12 @@ function StatusModal({ ticket, step, onClose, onDone }) {
               name="estimatedCost"
               type="number"
               min="0"
-              optional
+              step="1"
+              hint="Rs 0 if the work is free."
               value={approval.estimatedCost}
               onChange={setA}
               error={error?.fields?.['approval.estimatedCost']}
             />
-            <p className="text-xs text-slate-500">
-              The customer sees this on their tracking page and can approve, decline, send a message or call the shop.
-            </p>
           </div>
         )}
         {step.partsRequired && (
@@ -278,9 +282,6 @@ function StatusModal({ ticket, step, onClose, onDone }) {
               value={parts.details}
               onChange={setP}
             />
-            <p className="text-xs text-slate-500">
-              The customer sees this list on their tracking page. When they confirm they provided the parts, the ticket goes back to Diagnosing.
-            </p>
           </div>
         )}
         {step.testReportRequired && (
@@ -298,7 +299,6 @@ function StatusModal({ ticket, step, onClose, onDone }) {
           label={step.approvalRequired || step.partsRequired ? 'Extra message for the customer' : 'Message for the customer'}
           name="message"
           optional={!step.reasonRequired}
-          hint="Shown on the customer's tracking page. Do not write staff-only details here; use a note instead."
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           error={error?.fields?.message}
@@ -474,7 +474,7 @@ export function NotesCard({ ticket, onDone }) {
           {isWork && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
-                label="Time spent (minutes)"
+                label="Time spent"
                 name="timeSpentMinutes"
                 type="number"
                 min="0"
@@ -632,11 +632,9 @@ export function ApprovalCard({ ticket, onDone }) {
           </form>
         )}
         <Alert>{error}</Alert>
-        {open && (
+        {open && parts && (
           <p className="text-xs text-slate-500">
-            {parts
-              ? 'Only the customer confirms the parts, on their tracking page. If they cannot provide them, cancel the ticket.'
-              : 'Only the customer can approve or decline, on their tracking page. If they phone, ask them to use the page (or cancel the ticket if they say no).'}
+            If they cannot provide them, cancel the ticket.
           </p>
         )}
         {ticket.earlierApprovals.length > 0 && (

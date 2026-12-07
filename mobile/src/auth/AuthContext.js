@@ -45,6 +45,15 @@ export function AuthProvider({ children }) {
     [applySession],
   );
 
+  /** Reload the user and shop from the server (e.g. after the shop name changes). */
+  const refreshMe = useCallback(async () => {
+    const { data } = await api.get('/auth/me');
+    const next = { ...(await loadSession()), ...data };
+    await saveSession(next);
+    setSession(next);
+    return next;
+  }, []);
+
   const logout = useCallback(async () => {
     const current = await loadSession();
     await clear();
@@ -61,8 +70,9 @@ export function AuthProvider({ children }) {
       login,
       logout,
       applySession,
+      refreshMe,
     }),
-    [session, checking, login, logout, applySession],
+    [session, checking, login, logout, applySession, refreshMe],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
